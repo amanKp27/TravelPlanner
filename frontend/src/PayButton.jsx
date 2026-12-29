@@ -1,0 +1,154 @@
+import { useState } from "react";
+
+export default function PayButton({ gatewayUrl, token, booking, onBookingChange }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [verification, setVerification] = useState(null);
+  const [checkingBooking, setCheckingBooking] = useState(false);
+
+  async function request(path, body) {
+    const headers = { Authorization: `Bearer ${token}` };
+    if (body) headers["Content-Type"] = "application/json";
+
+    const response = await fetch(new URL(path, gatewayUrl), {
+      method: body ? "POST" : "GET",
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(15000),
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      if (data.code === "ORDER_PENDING") {
+        throw new Error("Your order is pending. Check again shortly.");
+      }
+      throw new Error(data.error || `Request failed (${response.status}).`);
+    }
+
+    return data;
+  }
+
+  async function refreshBooking() {
+    const data = await request(`/bookings/${encodeURIComponent(booking.id)}`);
+    onBookingChange(data.booking);
+
+    if (data.booking.status === "PENDING") {
+      setMessage("Payment received. Booking confirmation is still pending.");
+    }
+  }
+
+  async function verify(proof) {
+    const result = await request(
+      `/payments/${encodeURIComponent(proof.paymentId)}/verify`,
+      {
+        razorpay_payment_id: proof.providerPaymentId,
+        razorpay_signature: proof.signature,
+      },
+    );
+
+    if (result.code === "CAPTURE_PENDING") {
+      setMessage("Payment authorized. Check again shortly for confirmation.");
+      return;
+    }
+
+    setCheckingBooking(true);
+    await refreshBooking();
+  }
+
+  async function handlePay() {
+    setBusy(true);
+    setMessage("");
+
+    try {
+      if (checkingBooking) {
+        await refreshBooking();
+        return;
+      }
+
+      if (verification) {
+        await verify(verification);
+        return;
+      }
+
+      if (!window.Razorpay) {
+        throw new Error("Checkout could not load. Check your connection and reload.");
+      }
+
+      const order = await request("/payments", {
+        bookingId: booking.id,
+        idempotencyKey: `checkout-${booking.id}`,
+      });
+
+      if (order.payment.status === "SUCCEEDED") {
+        setCheckingBooking(true);
+        await refreshBooking();
+        return;
+      }
+
+      if (order.payment.status !== "PENDING") {
+        throw new Error(`This payment is ${order.payment.status}.`);
+      }
+
+      if (!order.razorpayKeyId?.startsWith("rzp_test_")) {
+        throw new Error("Set the Razorpay Test Mode keys in payment-service.");
+      }
+
+      const result = await new Promise((resolve) => {
+        const checkout = new window.Razorpay({
+          key: order.razorpayKeyId,
+          order_id: order.razorpayOrderId,
+          amount: Math.round(order.payment.amountInr * 100),
+          currency: "INR",
+          name: "Travel Planner",
+          description: `${booking.itemType === "HOTEL" ? "Hotel" : "Flight"} reservation`,
+          handler: resolve,
+          modal: { ondismiss: () => resolve(null) },
+        });
+
+        checkout.open();
+      });
+
+      if (!result) {
+        setMessage("Checkout closed. You can reopen it for this booking.");
+        return;
+      }
+
+      const proof = {
+        paymentId: order.payment.id,
+        providerPaymentId: result.razorpay_payment_id,
+        signature: result.razorpay_signature,
+      };
+
+      setVerification(proof);
+      await verify(proof);
+    } catch (err) {
+      setMessage(
+        err.name === "TimeoutError" || err instanceof TypeError
+          ? "Could not reach the server. Try again for this booking."
+          : err.message,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4">
+      <button
+        type="button"
+        onClick={handlePay}
+        disabled={busy}
+        className="rounded-lg bg-pine px-4 py-2 font-semibold text-white disabled:opacity-60"
+      >
+        {busy
+          ? "Please wait…"
+          : verification || checkingBooking
+            ? "Check payment status"
+            : "Pay for booking"}
+      </button>
+
+      {message && <p role="status" className="mt-2 text-sm">{message}</p>}
+    </div>
+  );
+}

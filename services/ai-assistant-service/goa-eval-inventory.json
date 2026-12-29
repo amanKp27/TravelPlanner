@@ -1,0 +1,65 @@
+﻿{
+    "from":  "BOM",
+    "to":  "GOI",
+    "checkIn":  "2026-12-15",
+    "checkOut":  "2026-12-18",
+    "nights":  3,
+    "outbound":  [
+                     {
+                         "id":  "demo-BOM-AI-663-2026-12-15",
+                         "airline":  "Air India",
+                         "flightNumber":  "AI-663",
+                         "origin":  "BOM",
+                         "destination":  "GOI",
+                         "destinationCity":  "Goa",
+                         "departureTime":  "2026-12-15T09:15:00.000Z",
+                         "arrivalTime":  "2026-12-15T10:35:00.000Z",
+                         "priceInr":  3600,
+                         "seatsAvailable":  8,
+                         "version":  0,
+                         "createdAt":  "2026-12-07T18:37:42.119Z"
+                     }
+                 ],
+    "inbound":  [
+                    {
+                        "id":  "demo-GOI-AI-663-R-2026-12-18",
+                        "airline":  "Air India",
+                        "flightNumber":  "AI-663R",
+                        "origin":  "GOI",
+                        "destination":  "BOM",
+                        "destinationCity":  "Mumbai",
+                        "departureTime":  "2026-12-18T09:15:00.000Z",
+                        "arrivalTime":  "2026-12-18T10:35:00.000Z",
+                        "priceInr":  3800,
+                        "seatsAvailable":  8,
+                        "version":  0,
+                        "createdAt":  "2026-12-07T18:37:42.119Z"
+                    }
+                ],
+    "hotelOptions":  [
+                         {
+                             "id":  "966aaf00-3cc6-4c76-919f-59f662ddb042",
+                             "name":  "Budget Stay",
+                             "pricePerNightInr":  900,
+                             "stayInr":  2700,
+                             "subtotalInr":  10100,
+                             "withinBudget":  true
+                         },
+                         {
+                             "id":  "3d392617-fd1e-4260-b9ba-1bb1f5dbceeb",
+                             "name":  "Seaside Inn",
+                             "pricePerNightInr":  1800,
+                             "stayInr":  5400,
+                             "subtotalInr":  12800,
+                             "withinBudget":  true
+                         },
+                         {
+                             "id":  "c3162a4f-33d5-4f64-9787-05b158f22ae6",
+                             "name":  "Palm Grove Resort",
+                             "pricePerNightInr":  3200,
+                             "stayInr":  9600,
+                             "subtotalInr":  17000,
+                             "withinBudget":  true
+                         }
+                     ]
+}

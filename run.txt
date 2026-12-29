@@ -1,0 +1,16 @@
+npm.cmd --prefix services/gateway run dev
+npm.cmd --prefix services/auth-service run dev
+npm.cmd --prefix services/search-service run dev
+npm.cmd --prefix services/booking-service run dev
+npm.cmd --prefix frontend run dev
+npm.cmd --prefix services/ai-assistant-service run dev
+npm.cmd --prefix services/payment-service run dev
+npm.cmd --prefix services/notification-service run dev
+
+# Elasticsearch for the local demo (separate PowerShell terminal)
+$env:ES_JAVA_OPTS = "-Xms512m -Xmx512m"
+& "$env:LOCALAPPDATA\TravelPlanner\elasticsearch-9.6.0\bin\elasticsearch.bat" "-Ediscovery.type=single-node" "-Enetwork.host=127.0.0.1" "-Ehttp.host=127.0.0.1" "-Expack.security.enabled=false" "-Expack.ml.enabled=false"
+
+# After PostgreSQL and Elasticsearch are ready, seed the upcoming trip and rebuild the index
+npm.cmd --prefix services/search-service run demo:refresh
+npm.cmd --prefix tests run test:search

@@ -1,0 +1,40 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+}
+
+model Flight {
+    id String @id @default(uuid())
+    airline String
+    flightNumber String
+    origin String
+    destination String
+    destinationCity String
+    departureTime DateTime 
+    arrivalTime DateTime 
+    priceInr Float
+    seatsAvailable Int
+
+    version Int @default(0)
+    createdAt DateTime @default(now())
+
+    @@index([destinationCity])
+    @@map("flights")
+}
+
+model Hotel {
+    id String @id @default(uuid())
+    name String
+    city String
+    pricePerNightInr Float
+    roomsAvailable Int
+    rating Float?
+    version Int @default(0)
+    createdAt DateTime @default(now())
+
+    @@index([city])
+    @@map("hotels")
+}

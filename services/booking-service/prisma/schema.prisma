@@ -1,0 +1,45 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+}
+
+enum ItemType {
+    FLIGHT
+    HOTEL
+}
+
+enum BookingStatus {
+    PENDING
+    CONFIRMED
+    CANCELLED
+}
+
+model Booking {
+    id String @id @default(uuid())
+    userId String
+    itemType ItemType
+    itemId String
+    quantity Int @default(1)
+    totalPriceInr Float
+    status BookingStatus @default(PENDING)
+    createdAt DateTime @default(now())
+
+    @@index([userId])
+    @@map("bookings")
+}
+
+model OutboxEvent {
+    id          String    @id @default(uuid())
+    bookingId   String
+    eventType   String
+    payload     Json
+    createdAt   DateTime  @default(now())
+    publishedAt DateTime?
+
+    @@unique([bookingId, eventType])
+    @@index([publishedAt, createdAt])
+    @@map("outbox_events")
+}

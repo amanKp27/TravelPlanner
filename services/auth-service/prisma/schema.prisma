@@ -1,0 +1,29 @@
+//generates prima client for JS/TS
+generator client {
+    //what type of client will the generator be using
+    provider = "prisma-client-js"
+}
+
+//for database
+datasource db {
+    //what database must the prisma orm be mapped to
+    provider = "postgresql"
+}
+
+//just like a database table 
+model User{
+    //primary key, automatically generated uuid
+    id String @id @default(uuid()) 
+    //@unique - every user must have a different email
+    email String @unique
+    //hashed version of user's password
+    passwordHash String
+    // '?' shows that the field is optional
+    name String?
+    //automatically stores the time when the user was created
+    createdAt DateTime @default(now())
+
+    //mapping model User into database table named "users"
+    //singular model name <-> plural relation names
+    @@map("users")
+}
