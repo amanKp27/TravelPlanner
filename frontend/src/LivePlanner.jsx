@@ -48,10 +48,12 @@ function Costs({ plan, send, busy }) {
     {[["Outbound",out],["Return",back]].map(([label,flight]) => flight && <div key={label} className="leg">
       <small>{label}</small>
       <div className="trip-tools"><strong>{flight.name}</strong><strong>{money(flight.amount)}</strong></div>
+      {flight.link && <a className="back" href={flight.link} target="_blank" rel="noreferrer">Check {label.toLowerCase()} flights</a>}
       {flight.segments.map((s,i) => <p key={i}>{s.number} · {s.origin} {s.departure} → {s.destination} {s.arrival}</p>)}
     </div>)}
     {hotel && <div className="leg"><small>Full stay · 1 room</small>
       <div className="trip-tools"><strong>{hotel.name}</strong><strong>{money(hotel.cost)}</strong></div>
+      {hotel.photo && <img className="hotel-photo" src={hotel.photo} loading="lazy" alt={hotel.name} onError={e=>{e.currentTarget.hidden=true;}}/>}
       <p>{hotel.rating && hotel.rating + "/5 · "}<a href={hotel.link} target="_blank" rel="noreferrer" className="back">Check hotel and dates ↗</a></p>
     </div>}
     <div className="leg">
@@ -89,13 +91,13 @@ function Transport({ plan, gatewayUrl }) {
     {research.railOut && <p>Station transfers may be included. Rail fares require operator confirmation. <a className="back" href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noreferrer">Indian Railways ↗</a></p>}
     {[choice.out,choice.back].some(Boolean) && <details>
       <summary>Review selected flights and booking options</summary>
-      <SupplierOffers gatewayUrl={gatewayUrl} data={{ mode:"serpapi", criteria:{ adults: inventory.adults },
-        title:"Two independent one-way searches", offers:[choice.out,choice.back].filter(Boolean).map((o,i) => ({...o,id:"leg-"+i})) }} />
+      <SupplierOffers gatewayUrl={gatewayUrl} data={{ mode:"serpapi", criteria:{ adults: inventory.adults, kind:"flight" },
+        title:"Outbound and return fares", offers:[choice.out,choice.back].filter(Boolean).map((o,i) => ({...o,id:"leg-"+i})) }} />
     </details>}
   </section>;
 }
 
-export default function LivePlanner({ gatewayUrl, token, active, userId, options, finding }) {
+export default function LivePlanner({ gatewayUrl, token, active, userId }) {
   const [plan, setPlan] = useState(null);
   const [plans, setPlans] = useState([]);
   const [preferences, setPreferences] = useState("");
@@ -208,18 +210,11 @@ export default function LivePlanner({ gatewayUrl, token, active, userId, options
       {plan ? <Costs plan={plan} send={send} busy={busy} /> :
         <aside className="surface itinerary welcome"><img src="/lake.png" alt=""/><h2>Your itinerary</h2>
           <p>Compare travel options, choose a stay and plan each day around nearby sights. Your plans are saved to your account.</p>
-          <p>Each new trip uses several live provider searches. Day edits reuse your results.</p>
+          <p>Check final prices and book flights, rooms and trains with the provider.</p>
         </aside>}
     </div>
     {plan && <>
-      <section className="surface agent-intro">
-        <h2>Book with the planner</h2>
-        <p>Live offers require seller checkout below. Try agent booking with a separate sandbox search for these dates. It uses simulated inventory and does not reserve the live selections.</p>
-        {plan.inventory.adults===1 ? <button className="primary" disabled={busy || finding} onClick={()=>{
-          const {from,to,checkIn,checkOut}=plan.inventory;
-          options({from,to,checkIn,checkOut,railOnly:!!plan.choice.byTrain});
-        }}>Find sandbox reservations</button> : <p>Agent reservations currently support one traveler.</p>}
-      </section>
+
       <SharePlan plan={plan} key={plan.id}/>
       <Transport key={plan.revision} plan={plan} gatewayUrl={gatewayUrl} />
       <Guide key={plan.revision} plan={plan} revise={send} busy={busy} gatewayUrl={gatewayUrl} token={token} />

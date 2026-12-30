@@ -64,7 +64,7 @@ function Offer({ offer, trackable, criteria, selected, toggle, gatewayUrl, hotel
       {offer.address && <p>{offer.address}</p>}
       {offer.segments?.map((s,i) => <p key={i}>{s.number} · {s.origin} {s.departure.replace("T"," ")} → {s.destination} {s.arrival.replace("T"," ")}</p>)}
       {offer.expires && <p>Offer expires {new Date(offer.expires).toLocaleString("en-IN")}</p>}
-      {details?.map(item => item.link ? <form key={item.id} method={item.postData ? "post" : "get"}
+      {details?.map(item => item.link && !item.postData ? <a key={item.id} className="secondary" href={item.link} target="_blank" rel="noreferrer">Continue with {item.name} / {price(item)}</a> : item.link ? <form key={item.id} method={item.postData ? "post" : "get"}
         action={item.link} target="_blank" rel="noopener noreferrer">
         {[...new URLSearchParams(item.postData)].map(([name,value],i) => <input type="hidden" key={i} name={name} value={value} />)}
         <button className="secondary">Continue with {item.name} · {price(item)} ↗</button>
@@ -122,7 +122,7 @@ export function SupplierOffers({ gatewayUrl, data, hotel }) {
       <p>Outbound · {returnLeg.outbound.segments.map(s => s.number + " " + s.departure).join(" → ")}</p>
       <button className="secondary" onClick={() => changeLeg(null)}>Change outbound</button>
     </div>}
-    <p role="status">{data.mode === "serpapi" ? "Google Travel via SerpApi · Confirm price at external checkout" : data.mode === "test" ? "Duffel test inventory" : "Duffel live search"} · {adults} {adults === 1 ? "adult" : "adults"} · {hotel ? "1 room" : "Economy · Airport local times"}</p>
+    <p role="status">{data.mode === "serpapi" ? "Google Travel" : "Live offers"} / Confirm prices with the provider · {adults} {adults === 1 ? "adult" : "adults"} · {hotel ? "1 room" : "Economy · Airport local times"}</p>
     <div className="filters">
       {hotel ? <>
         <label>Guest rating<select {...filter("rating")}><option value="">Any rating</option><option value="3">3+</option><option value="4">4+</option><option value="4.5">4.5+</option></select></label>
@@ -153,34 +153,6 @@ export function SupplierOffers({ gatewayUrl, data, hotel }) {
       </div>)}
       {selected.length===1 && <p role="status">Select up to two more options to compare.</p>}
     </section>}
-    {rows.map(offer => <Offer trackable={data.mode==="serpapi" && !returnLeg} key={(returnLeg ? "in" : "out") + offer.id} {...{ offer, gatewayUrl, hotel, criteria, selected, toggle }} roundTrip={!!criteria.returnDate} onReturn={changeLeg} />)}
-  </section>;
-}
-
-export function TripOffers({ gatewayUrl, inventory }) {
-  const [result, setResult] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const { from, to, checkIn, checkOut } = inventory;
-  async function find(query, title) {
-    setBusy(true);
-    setError("");
-    setResult(null);
-    try {
-      const data = await lookup(gatewayUrl, query);
-      setResult({ ...data, title, criteria: query, hotel: query.kind === "hotel" });
-    } catch (err) { setError(err.message); }
-    finally { setBusy(false); }
-  }
-  return <section className="transport">
-    <strong>Compare supplier offers</strong>
-    <div className="travel-links">
-      <button disabled={busy} className="secondary" onClick={() => find({kind:"flight",origin:from,destination:to,departure:checkIn}, from + " → " + to)}>Outbound flights</button>
-      <button disabled={busy} className="secondary" onClick={() => find({kind:"hotel",destination:to,checkIn,checkOut}, "Stays in " + to)}>Hotels</button>
-      <button disabled={busy} className="secondary" onClick={() => find({kind:"flight",origin:to,destination:from,departure:checkOut}, to + " → " + from)}>Return flights</button>
-    </div>
-    {busy && <p role="status">Searching travel providers…</p>}
-    {error && <p role="alert">{error}</p>}
-    {result && <SupplierOffers data={result} gatewayUrl={gatewayUrl} hotel={result.hotel} />}
+    {rows.map(offer => <Offer trackable={data.mode==="serpapi" && !!criteria.destination && !returnLeg} key={(returnLeg ? "in" : "out") + offer.id} {...{ offer, gatewayUrl, hotel, criteria, selected, toggle }} roundTrip={!!criteria.returnDate} onReturn={changeLeg} />)}
   </section>;
 }

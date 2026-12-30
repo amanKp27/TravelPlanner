@@ -1,3 +1,4 @@
+import { TravelMode, LiveTrips, DemoGate } from "./TravelMode";
 import { TripTools, TripNav, Journal } from "./TripTools.jsx";
 import { sections } from "./toolsContext";
 import { Group } from "./Group";
@@ -41,12 +42,15 @@ export default function App() {
   const [selection, setSelection] = useState(() => saved("travel.review"));
   const [returnTo, setReturnTo] = useState("search");
   const [supplierMode, setSupplierMode] = useState(null);
+  const [preferred,setPreferred]=useState(()=>sessionStorage.getItem("travel.mode"));
+  const [plannerKey,setPlannerKey]=useState(0);
+  const demo=preferred ? preferred==="demo" : ["offline","test"].includes(supplierMode);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(new URL("/search/supplier", gatewayUrl), { signal: controller.signal })
-      .then(response => response.json())
-      .then(data => setSupplierMode(data.mode ?? "offline"))
-      .catch(() => { if (!controller.signal.aborted) setSupplierMode("offline"); });
+    fetch(new URL("/search/supplier", gatewayUrl), { signal: AbortSignal.any([controller.signal,AbortSignal.timeout(6000)]) })
+      .then(response => response.ok ? response.json() : {})
+      .then(data => setSupplierMode(data.mode ?? "unavailable"))
+      .catch(() => { if (!controller.signal.aborted) setSupplierMode("unavailable"); });
     return () => controller.abort();
   }, []);
   useEffect(() => {
@@ -59,6 +63,7 @@ export default function App() {
     sessionStorage.setItem("travel.review", JSON.stringify(value));
   }
   function review(item) {
+    if(!demo) return;
     saveReview({ ...item, requestId: crypto.randomUUID() });
     location.hash = "review";
   }
@@ -80,29 +85,48 @@ export default function App() {
   const bookingId = trips && !batchId && page.split("/")[1];
   const proposal=page.startsWith("proposal/");
   const gated = !session && (page === "planner" || trips || proposal);
-  return <TripTools key={session?.user.id ?? "guest"} {...common} page={page} signIn={signIn}>
+  const demoOnly=proposal || page==="review" || page.startsWith("trips/") || page==="admin";
+  function changeMode(next, keepPage=false) {
+    const value=next?"demo":"live";
+    sessionStorage.setItem("travel.mode",value);
+    setPreferred(value);
+    if(!keepPage && !next && demoOnly) location.hash=trips?"trips":"search";
+    if(!next && page==="account" && (returnTo==="review" || returnTo.startsWith("trips/")))setReturnTo("search");
+  }
+  function openTrip(id){
+    const key="travel.active."+session.user.id;
+    if(id)sessionStorage.setItem(key,id);else sessionStorage.removeItem(key);
+    setPlannerKey(n=>n+1);
+    location.hash="planner";
+  }
+  if(!supplierMode && !preferred) return <main className="page" role="status">Loading TravelPlanner...</main>;
+  return <TripTools demo={demo} key={(session?.user.id ?? "guest")+demo} {...common} page={page} signIn={signIn}>
     <header className="mast"><div className="mast-inner">
       <a href="#search" className="wordmark">Travel<em>Planner</em></a>
       <nav aria-label="Main navigation">{Object.entries(pages).map(([id, name]) => { const Icon = icons[id]; return <a key={id} href={"#" + id} aria-current={(page === id || (trips && id === "trips")) ? "page" : undefined}><Icon size={18} />{name}</a>;})}</nav>
+      <TravelMode demo={demo} change={changeMode}/>
       <button className="account-link" onClick={() => signIn(page === "account" ? "search" : page)}><UserRound size={17}/>{session ? "Account" : "Sign in"}</button>
     </div></header>
+    {demo && <div className="demo-strip" role="status">Demo Mode · Simulated reservations and test payments only. No tickets are issued.</div>}
     <main>
-      <div hidden={page !== "search"}><Search key={destination?.key} initialDestination={destination?.name} supplierMode={supplierMode} gatewayUrl={gatewayUrl} onReview={review} active={page === "search"} /></div>
-      {session && <div className="page" hidden={page !== "planner"}><TripChat supplierMode={supplierMode} key={session.user.id} userId={session.user.id} {...common} active={page === "planner"} onReview={review} /></div>}
+      {demoOnly && !demo ? <DemoGate enter={()=>changeMode(true,true)} /> : <>
+      <div hidden={page !== "search"}><Search demo={demo} key={destination?.key} initialDestination={destination?.name} supplierMode={supplierMode} gatewayUrl={gatewayUrl} onReview={review} active={page === "search"} /></div>
+      {session && <div className="page" hidden={page !== "planner"}><TripChat demo={demo} key={plannerKey} userId={session.user.id} {...common} active={page === "planner"} onReview={review} /></div>}
       {trips && session && <div className="page"><h1>{batchId ? "Trip checkout" : bookingId ? "Booking details" : "My Trips"}</h1><TripNav page={bookingId || batchId?"trips":page}/>
-        {page==="admin"?<Analytics/>:batchId || bookingId || page==="trips"?<MyBookings {...common} key={page} bookingId={bookingId} batchId={batchId}/>:
+        {page==="trips" && !demo ? <LiveTrips {...common} open={openTrip}/> : page==="admin"?<Analytics/>:batchId || bookingId || page==="trips"?<MyBookings {...common} key={page} bookingId={bookingId} batchId={batchId}/>:
           <Journal key={page} page={page} openDestination={name=>{setDestination({name,key:crypto.randomUUID()});location.hash="search";}}/>}</div>}
       {proposal && session && <PreparedTrip key={page} {...common} id={page.slice(9)} onReview={review}/>}
       {(page === "account" || gated) && <div className="page narrow"><h1>{proposal?"Review your trip":gated ? pages[trips ? "trips" : page] : "Your account"}</h1>
-        {gated && <p className="intro">Sign in to {page === "planner" ? "plan your trip" : "see your reservations"}.</p>}
+        {gated && <p className="intro">Sign in to {page === "planner" ? "plan your trip" : demo ? "see your reservations" : "see your saved trips"}.</p>}
         <AccountPanel gatewayUrl={gatewayUrl} session={session} onSessionChange={value => {
           changeSession(value); if (gated && value) location.hash = page;
-        }} />{session && <Travelers {...common} />}</div>}
+        }} />{demo && session && <Travelers {...common} />}</div>}
       {page === "review" && <div className="page narrow"><a className="back" href="#search">← Search</a><h1>Booking review</h1>
         {selection ? <Review key={selection.requestId} {...common} selection={selection} save={saveReview} signIn={() => signIn("review")} />
           : <p>Select a flight or hotel to review its price and dates.</p>}</div>}
       {group && <Group key={page} code={page.slice(6)}/>}
       {!proposal && !group && !trips && !(page in pages) && !["account","review"].includes(page) && <div className="page"><h1>Page unavailable</h1><a href="#search">Return to search</a></div>}
+      </>}
     </main>
   </TripTools>;
 }

@@ -35,7 +35,7 @@ export default function Itinerary({ user, gatewayUrl, token, active, inventory, 
   const missing = parts.filter(([,offer]) => !offer).map(([leg])=>leg.toLowerCase());
   return <aside className="surface itinerary reservation-panel">
     <header className="reservation-cover">
-      <span>Booking sandbox</span>
+      <span>Demo reservation</span>
       <h2>{from} → {to}</h2>
       <div><CalendarDays size={15}/>{dates.formatRange(new Date(checkIn),new Date(checkOut))}
         <UserRound size={15}/>1 traveler</div>

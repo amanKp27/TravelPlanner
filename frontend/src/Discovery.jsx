@@ -20,7 +20,7 @@ export function Discovery({ gatewayUrl, destination, hotels = empty, auto = fals
     try {
       const data = await lookup(gatewayUrl, { kind: "places", destination });
       setPlaces(data.offers);
-    } catch (err) { setError(err.message); }
+    } catch { setError("Places are temporarily unavailable. Try again later."); }
     finally { setBusy(false); }
   }, [gatewayUrl, destination]);
   useEffect(() => {

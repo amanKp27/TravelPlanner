@@ -4,10 +4,16 @@ Plan a trip, compare dated inventory, approve reservations, and track confirmati
 
 ![TravelPlanner destination and flight search](docs/screens/search.jpg)
 
+## Live and Demo modes
+
+The header switches between two experiences. Live opens by default with SerpApi or live Duffel access. Search results link to external providers when available. My Trips shows saved live plans. External purchases stay with the seller. Without a supplier key or with test credentials, the first visit opens Demo Mode. Switching to Live still provides direct travel searches. Provider failures never substitute simulated prices.
+
+Demo Mode keeps local reservations, approval links, test checkout and booking history separate from live plans. A tab remembers your choice through refresh. Wishlist and expenses belong to your account. Price alerts follow the selected mode.
+
 ## Try a two-minute demo
 
-1. Search for a flight from Mumbai to Goa for a future date. Compare the sandbox fares and change the price limit.
-2. Sign in with a test account. In **Plan a Trip**, open **Booking sandbox** and select **Find sandbox reservations**.
+1. Choose **Demo Mode** in the header. Search for a flight from Mumbai to Goa for a future date. Compare the sandbox fares and change the price limit.
+2. Sign in with a test account. In **Plan a Trip**, select **Find demo reservations**.
 3. Select just the hotel and review the dates and price. Until you approve, the proposal creates no hold.
 4. After approval, open **My Trips**, refresh, and inspect the pending stay. Release it when finished. Payment requires Razorpay test credentials.
 
@@ -34,7 +40,7 @@ Install Node.js 24 and Docker with Compose v2. From the repository root run:
 npm run stack
 ```
 
-Open the [web app](http://localhost:8080), [operations dashboard](http://127.0.0.1:14010) or [test inbox](http://127.0.0.1:18025). Search for a future trip and use Booking sandbox to review individual legs. Gemini chat and test payments need provider keys. Container data is separate from the native setup.
+Open the [web app](http://localhost:8080), [operations dashboard](http://127.0.0.1:14010) or [test inbox](http://127.0.0.1:18025). Search for a future trip and use Demo Mode to review individual legs. Gemini chat and test payments need provider keys. Container data is separate from the native setup.
 
 [Oracle Cloud deployment](docs/oracle.md) | [Deployment and monitoring](docs/operations.md) | [MCP travel tools](docs/mcp.md) | [Native Windows setup](#first-run-from-a-clean-checkout-on-windows)
 
@@ -116,7 +122,7 @@ Open **Plan a Trip** and sign in. Add your saved travel preferences and enter a 
 
 Use **Revise day** below a schedule to change one date while keeping the other days and quotes. **Refresh prices** repeats provider research. Saved conversations and preferences are scoped to each signed-in account in `services/ai-assistant-service/plans.sqlite`, created locally at startup and excluded from Git. Download the text guide for offline access or use the browser print dialog to save a PDF.
 
-Live offers open seller checkout. The **Booking sandbox** tab uses local inventory for approved reservations, Razorpay test payments and Mailpit confirmations.
+Live offers open seller checkout. The **Demo Mode** tab uses local inventory for approved reservations, Razorpay test payments and Mailpit confirmations.
 
 ## Walk through a sandbox trip
 
@@ -124,14 +130,14 @@ The sandbox resolves cities from GeoNames via `all-the-cities` and nearby airpor
 
 Use **Search live availability** to check supplier sites. Sandbox fares, hotels, reservations, and Razorpay test payments are for demonstrations only.
 
-1. In **Booking sandbox**, ask **Plan four days in Goa from Mumbai, from CHECK-IN to CHECK-OUT, under ₹30,000 with Seaside Inn.** Substitute the dates printed by the seed. Ask **Keep the flights and switch to the cheapest hotel. How much would I save?** For the seeded three-night stay, switching from ₹1,800 to ₹900 per night saves ₹2,700.
+1. In **Demo Mode**, ask **Plan four days in Goa from Mumbai, from CHECK-IN to CHECK-OUT, under ₹30,000 with Seaside Inn.** Substitute the dates printed by the seed. Ask **Keep the flights and switch to the cheapest hotel. How much would I save?** For the seeded three-night stay, switching from ₹1,800 to ₹900 per night saves ₹2,700.
 2. Check the selected flights, hotel, and estimated total beside the chat. Choose **Review hotel** to reserve only the selected stay. Each flight has its own reservation. **Review booking options** lists alternatives. You can also open **Search** as a guest. Try **Gao** in the destination field with the seeded dates. Under **Flights**, a ₹3,800 fare cap includes AI-663 from Mumbai. Under **Hotels**, a ₹1,000 nightly cap includes Budget Stay when rooms are available.
 3. Review the dates and full quoted price, sign in if prompted, and confirm the reservation. Three nights at Budget Stay cost ₹2,700 for one room. Complete the Razorpay test payment, then open **My Trips** to check the confirmed reservation. Find the matching booking ID in Mailpit.
 4. Refresh **My Trips** and open **Booking details** to verify the travel dates, amount, and payment status. Use **Pending** to resume an unfinished payment. Open the assistant run in LangSmith to inspect the inventory lookup and follow-up conversation.
 
 ## Assistant checkout
 
-Open **Plan a Trip → Booking sandbox** after signing in. Build a plan in chat or choose **Find sandbox reservations** for a quick search with the current route and dates. The quick path selects the lowest available flight fares and room price for one traveler. Train-only searches offer the stay separately. Live itineraries can start a separate sandbox search for the same dates. Seller offers and train links never create local reservations.
+Open **Plan a Trip → Demo Mode** after signing in. Build a plan in chat or choose **Find demo reservations** for a quick search with the current route and dates. The quick path selects the lowest available flight fares and room price for one traveler. Train-only searches offer the stay separately. Live itineraries can start a separate sandbox search for the same dates. Seller offers and train links never create local reservations.
 
 1. Select up to three items, choose a saved traveler or enter the name and contact email, and choose **Check prices and review**. The LangGraph workflow checks each item and pauses for approval. A quote expires in two minutes and holds no inventory.
 2. Review any changed prices. **Approve and reserve** saves the traveler details with the reservations. The booking service rechecks availability and the approved prices inside a single transaction. A conflict rolls back all new holds. An identical retry returns the original group.

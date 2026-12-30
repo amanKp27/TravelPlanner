@@ -92,7 +92,7 @@ export function registerLive(app) {
     res.json({ preferences: value.data });
   });
   app.post("/assistant/plans", requireAuth, async (req,res) => {
-    if(!model) return res.status(503).json({error:"Gemini is not configured. Try Find sandbox reservations."});
+    if(!model) return res.status(503).json({error:"Trip planning is temporarily unavailable. Your saved itineraries are still available."});
     const parsed = requestSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Check your dates, traveler count and budget." });
     const { message, id, revision, day, refresh } = parsed.data;

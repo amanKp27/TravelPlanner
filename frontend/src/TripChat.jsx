@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { flightOffer, hotelOffer, money, nights, dateAfter } from "./travel";
 import Itinerary from "./Itinerary";
 import { TripBrief, Guide } from "./Guide";
-import { TripOffers } from "./SupplierOffers";
 import LivePlanner from "./LivePlanner";
 
 const departure = new Intl.DateTimeFormat("en-IN", {
@@ -10,7 +9,11 @@ const departure = new Intl.DateTimeFormat("en-IN", {
 });
 
 export default function TripChat(props) {
-  const [sandbox, setSandbox] = useState(false);
+  if(!props.demo) return <LivePlanner {...props}/>;
+  return <DemoPlanner {...props}/>;
+}
+
+function DemoPlanner(props) {
   const [finding,setFinding]=useState(false);
   const [issue,setIssue]=useState("");
   const [prepared,setPrepared]=useState(null);
@@ -25,23 +28,17 @@ export default function TripChat(props) {
       if(!response.ok) throw new Error(plan.error);
       const snapshot={plan,userId:props.userId,messages:[{author:"Planner",text:plan.reply}]};
       setPrepared(snapshot);
-      setSandbox(true);
     } catch(err){setIssue(err.message);}
     finally{setFinding(false);}
   }
   return <>
-    <div className="modes">
-      <button aria-pressed={!sandbox} disabled={finding} onClick={() => {setPrepared(null);setSandbox(false);setIssue("");}}>Live planner</button>
-      <button aria-pressed={sandbox} disabled={finding} onClick={() => setSandbox(true)}>Booking sandbox</button>
-    </div>
-    {finding && <p role="status">Checking sandbox inventory...</p>}
+    {finding && <p role="status">Checking demo availability...</p>}
     {issue && <p role="alert">{issue}</p>}
-    {sandbox ? <SandboxPlanner {...props} key={prepared?.plan.chatId} initial={prepared} options={options} finding={finding} clear={()=>setPrepared(null)} /> :
-      <LivePlanner {...props} options={options} finding={finding} />}
+    <SandboxPlanner {...props} key={prepared?.plan.chatId} initial={prepared} options={options} finding={finding} clear={()=>setPrepared(null)} />
   </>;
 }
 
-function SandboxPlanner({ user,initial,options,finding,clear,gatewayUrl, token, formatPrice, onReview, active, userId, supplierMode }) {
+function SandboxPlanner({ user,initial,options,finding,clear,gatewayUrl, token, formatPrice, onReview, active, userId }) {
   const [saved] = useState(() => {
     try {
       const snapshot = initial ?? JSON.parse(sessionStorage.getItem("travel.plan"));
@@ -186,7 +183,6 @@ function SandboxPlanner({ user,initial,options,finding,clear,gatewayUrl, token, 
     </section>
     <Itinerary key={plan?.proposal?.id ?? chatId} {...{ user,gatewayUrl, token, active, inventory, selection, onReview, plan, busy }} />
     </div>
-    {inventory && ["test","live","serpapi"].includes(supplierMode) && <TripOffers key={plan.revision} inventory={inventory} gatewayUrl={gatewayUrl} />}
     {plan && !plan.optionsOnly && <Guide key={plan.revision} plan={plan} gatewayUrl={gatewayUrl} token={token} />}</>
   );
 }

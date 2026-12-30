@@ -14,7 +14,7 @@ await p.getByLabel('Email',{exact:true}).fill(email);await p.getByLabel('Passwor
 
 await button('Account').waitFor();
 await click('Save Jaipur');await button('Saved').waitFor();console.log('saved');
-await click('Hotels');await p.getByLabel('Inventory').selectOption('sandbox');await click('Search');
+await click('Demo Mode');await click('Hotels');await click('Search');
 await button("Watch price").first().click();await button("Watching price").first().waitFor();
 await button('Review booking').first().click();await click('Confirm reservation');await p.getByText(/Held for/).waitFor();console.log("Reserved");
 await p.getByText(/View booking details/).click();await click('Cancel booking');await click('Yes, cancel booking');await p.getByText("Booking status: CANCELLED").waitFor();console.log('cancelled');

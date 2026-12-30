@@ -4,6 +4,8 @@ export async function lookup(gatewayUrl, query) {
     body: JSON.stringify(query), signal: AbortSignal.timeout(35000),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Could not retrieve supplier offers.");
+  if (!response.ok || !["serpapi","live"].includes(data.mode) || !Array.isArray(data.offers)) {
+    throw new Error(response.status===400 ? "Check the destination and travel dates." : "Live results are temporarily unavailable. Try again or check with the provider.");
+  }
   return data;
 }

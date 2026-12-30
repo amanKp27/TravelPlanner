@@ -24,8 +24,8 @@ try {
   },session);
   await page.reload();
   await page.getByRole("link",{name:"Plan a Trip"}).click();
-  await click("Booking sandbox");
-  await click("Find sandbox reservations");
+  await click("Demo Mode");
+  await click("Find demo reservations");
   await click("Select all available items");
   await page.getByLabel("Saved travelers").selectOption("0");
   const preview=page.waitForResponse(r=>r.url().endsWith("/assistant/quote") && r.request().method()==="POST");
@@ -56,7 +56,7 @@ try {
   assert.equal((await read()).length,3);
   await page.reload();
   await page.getByText("0 of 3 confirmed").waitFor();
-  assert.equal(await button("Pay for booking").count(),3);
+  assert.equal(await button("Test payment").count(),3);
   // Simulate closing hosted checkout before payment. No provider order is sent.
   await page.route("**/payments",route=>route.fulfill({json:{
     payment:{id:"mock",status:"PENDING",amountInr:3600},razorpayOrderId:"mock",razorpayKeyId:"rzp_test_mock"
@@ -67,10 +67,10 @@ try {
       open(){window.testPrefill=this.options.prefill;this.options.modal.ondismiss();}
     };
   });
-  await button("Pay for booking").first().click();
+  await button("Test payment").first().click();
   await page.getByText(/Checkout closed/).waitFor();
   assert.equal(await page.evaluate(()=>window.testPrefill.name),"Agent Guest");
-  assert.equal(await button("Pay for booking").count(),3);
+  assert.equal(await button("Test payment").count(),3);
   if(process.env.AGENT_SCREEN) await page.screenshot({path:process.env.AGENT_SCREEN+"-desktop.png"});
   await page.setViewportSize({width:390,height:850});
   await page.evaluate(()=>document.fonts.ready);

@@ -7,7 +7,7 @@ function sameQuery(a,b) {
   return [...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>String(a[k]??"")===String(b[k]??""));
 }
 
-export function TripTools({children,gatewayUrl,token,signIn,page}) {
+export function TripTools({children,gatewayUrl,token,signIn,page,demo}) {
   const [data,setData]=useState({entries:[],shares:[]});
   const [admin,setAdmin]=useState(false);
   const [error,setError]=useState("");
@@ -19,18 +19,18 @@ export function TripTools({children,gatewayUrl,token,signIn,page}) {
   },[token,request]);
   useEffect(()=>{
     if(!token) return;
-    request("/bookings/access").then(r=>setAdmin(r.admin)).catch(()=>setAdmin(false));
+    if(demo) request("/bookings/access").then(r=>setAdmin(r.admin)).catch(()=>setAdmin(false));
     load();
     const id=setInterval(()=>{if(!document.hidden) load();},60000);
     return ()=>clearInterval(id);
-  },[load,request,token]);
+  },[load,request,token,demo]);
   async function mutate(path,method,body) {
     if(!token){signIn(page);return;}
     const value=await request(root+path,method,body);
     await load();
     return value;
   }
-  const entries=token ? data.entries : [];
+  const entries=token ? data.entries.filter(e=>e.kind!=="watch" || (demo ? e.source==="sandbox" : e.source==="serpapi")) : [];
   async function observe(criteria,offers) {
     let updated=false;
     for(const e of entries.filter(e=>e.source==="serpapi" && sameQuery(e.query,criteria))) {
@@ -45,6 +45,7 @@ export function TripTools({children,gatewayUrl,token,signIn,page}) {
   }
   useEffect(()=>{
     if(!token) return;
+    if(!demo)return;
     const due=data.entries.filter(e=>e.source==="sandbox" && (!e.checked || Date.now()-Date.parse(e.checked)>300000)
       && (e.query.departure || e.query.checkIn)>=dateAfter(0)).slice(0,8);
     if(!due.length) return;
@@ -58,9 +59,9 @@ export function TripTools({children,gatewayUrl,token,signIn,page}) {
       if(updates) setData(current=>JSON.stringify(current)===JSON.stringify(updates)?current:updates);
     },1500);
     return ()=>clearTimeout(timer);
-  },[data,request,token]);
+  },[data,request,token,demo]);
   const drops=entries.filter(e=>e.kind==="watch" && e.latest<e.amount);
-  return <Tools.Provider value={{entries,shares:data.shares,admin,mutate,request,error,load,token,signIn,observe}}>
+  return <Tools.Provider value={{demo,entries,shares:data.shares,admin,mutate,request,error,load,token,signIn,observe}}>
     {children}
     {drops.length>0 && page!=="alerts" && <a className="drop-alert" role="status" href="#alerts"><Bell size={17}/>{drops.length} lower {drops.length===1?"price":"prices"} · View alerts</a>}
   </Tools.Provider>;
@@ -95,9 +96,9 @@ export function Watch({offer,criteria,sandbox=false}) {
 }
 
 export function TripNav({page}) {
-  const {admin}=useContext(Tools);
+  const {admin,demo}=useContext(Tools);
   return <nav className="trip-nav" aria-label="Trip tools">{Object.entries(sections).map(([id,label])=>
-    (id!=="admin" || admin) && <a key={id} aria-current={id===page?"page":undefined} href={"#"+id}>{label}</a>)}</nav>;
+    (id!=="admin" || admin) && <a key={id} aria-current={id===page?"page":undefined} href={"#"+id}>{id==="trips" && !demo ? "Itineraries" : label}</a>)}</nav>;
 }
 
 async function refreshPrice(entry,request,mutate) {
@@ -110,7 +111,8 @@ async function refreshPrice(entry,request,mutate) {
     const row=(q.kind==="hotel"?data.hotels:data.flights).find(o=>o.id===entry.match);
     if(row && (row.seatsAvailable ?? row.roomsAvailable)>0) price=row.priceInr ?? row.pricePerNightInr;
   } else {
-    const data=await request("/search/supplier","POST",q);
+    const data=await request("/search/supplier","POST",q).catch(()=>({}));
+    if(data.mode!=="serpapi")throw new Error("Live offers are temporarily unavailable.");
     const row=data.offers.find(o=>matchKey(o)===entry.match && !!o.nightly===nightly && o.currency==="INR");
     price=row?.amount;
   }
@@ -143,7 +145,7 @@ function WatchRow({entry}) {
 }
 
 export function Journal({page,openDestination}) {
-  const {entries,mutate,error,load,shares}=useContext(Tools);
+  const {entries,mutate,error,load,shares,demo}=useContext(Tools);
   const [trip,setTrip]=useState("");
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
@@ -187,7 +189,7 @@ export function Journal({page,openDestination}) {
         <button className="primary" disabled={busy}>Add expense</button>
       </form>
     </div>}
-    {page==="alerts" && <div className="surface"><h2>Price alerts</h2><p>Sandbox prices refresh while the app is open. Live prices update when you repeat a matching search or choose Check price, which uses one provider search.</p></div>}
+    {page==="alerts" && <div className="surface"><h2>Price alerts</h2><p>{demo ? "Demo fares refresh while this page is open." : "Repeat a search or choose Check price to refresh a fare."}</p></div>}
     <p role="status">{notice}</p>
     {!rows.length && !error && <p>No entries yet.</p>}
     {rows.map(e=><article className="offer" key={e.id}>

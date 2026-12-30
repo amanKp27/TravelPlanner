@@ -58,8 +58,8 @@ export function TripBrief({ gatewayUrl, submit, busy, live = false, options }) {
     </>}
     <label>{live ? "Interests" : "Budget and interests"}<input name="preferences" maxLength={500} placeholder="Food, beaches, museums" /></label>
     <button className="primary" disabled={busy}>Build my itinerary</button>
-    {options && <button className="secondary" disabled={busy} value="options">Find sandbox reservations</button>}
-    {options && <small className="span-all">For a quick quote, find the lowest available sandbox fares and stay using just the route, dates and travel mode.</small>}
+    {options && <button className="secondary" disabled={busy} value="options">Find demo reservations</button>}
+    {options && <small className="span-all">For a quick quote, find the lowest available demo fares and stay using just the route, dates and travel mode.</small>}
     <small>City suggestions from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> · You can also type a region or landmark.</small>
   </form>;
 }

@@ -1,5 +1,18 @@
 import { useEffect, useState } from "react";
 
+let checkout;
+function loadCheckout(){
+  if(window.Razorpay)return Promise.resolve();
+  if(!checkout)checkout=new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src="https://checkout.razorpay.com/v1/checkout.js";
+    script.onload=resolve;
+    script.onerror=()=>{checkout=null;script.remove();reject(new Error("Test checkout could not load. Try again."));};
+    document.head.append(script);
+  });
+  return checkout;
+}
+
 export default function PayButton({ traveler, gatewayUrl, token, booking, onBookingChange }) {
   const [expired,setExpired]=useState(false);
   useEffect(()=>{
@@ -26,6 +39,7 @@ export default function PayButton({ traveler, gatewayUrl, token, booking, onBook
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
+      if(response.status===503 && path==="/payments")throw new Error("Test payments are unavailable right now.");
       if (data.code === "ORDER_PENDING") {
         throw new Error("Your order is pending. Check again shortly.");
       }
@@ -82,6 +96,7 @@ export default function PayButton({ traveler, gatewayUrl, token, booking, onBook
         return;
       }
 
+      await loadCheckout();
       if (!window.Razorpay) {
         throw new Error("Checkout could not load. Check your connection and reload.");
       }
@@ -102,7 +117,7 @@ export default function PayButton({ traveler, gatewayUrl, token, booking, onBook
       }
 
       if (!order.razorpayKeyId?.startsWith("rzp_test_")) {
-        throw new Error("Set the Razorpay Test Mode keys in payment-service.");
+        throw new Error("Test checkout is temporarily unavailable.");
       }
 
       const result = await new Promise((resolve) => {
@@ -159,7 +174,7 @@ export default function PayButton({ traveler, gatewayUrl, token, booking, onBook
           ? "Please wait…"
           : verification || checkingBooking
             ? "Check payment status"
-            : "Pay for booking"}
+            : "Test payment"}
       </button>
 
       {message && <p role="status" className="mt-2 text-sm">{message}</p>}

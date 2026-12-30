@@ -46,6 +46,13 @@ jobs:
         run: |
           curl -fsS http://127.0.0.1:8080/ | grep -q 'id="root"'
           node --test tests/search-smoke.mjs tests/stack-smoke.mjs
+      - name: Verify live and demo separation in Chrome
+        env:
+          WEB_URL: http://127.0.0.1:8080
+          BROWSER_CHANNEL: chrome
+        run: |
+          npm ci --prefix tests
+          node tests/travel-modes.mjs
       - if: failure()
         run: |
           npm run stack -- status

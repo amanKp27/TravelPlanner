@@ -9,17 +9,15 @@ import { lookup } from "./supplier";
 import { Discovery, RailResults } from "./Discovery";
 import { dateAfter, flightTime, money, hotelOffer, flightOffer, nights } from "./travel";
 
-export default function Search({ initialDestination, gatewayUrl, onReview, active, supplierMode }) {
-  const [source, setSource] = useState(null);
+export default function Search({ demo, initialDestination, gatewayUrl, onReview, active, supplierMode }) {
   const { observe } = useContext(Tools);
-  const connected = ["test", "live", "serpapi"].includes(supplierMode);
-  const supplier = connected && source !== "sandbox";
+  const supplier = !demo && ["serpapi","live"].includes(supplierMode);
   const [type, setType] = useState("Flights");
   const [roundTrip, setRoundTrip] = useState(false);
   const [departure, setDeparture] = useState(() => dateAfter(7));
   const [returnDate, setReturnDate] = useState(() => dateAfter(10));
   const [explore, setExplore] = useState("");
-  const google = supplierMode === "serpapi";
+  const google = !demo && supplierMode === "serpapi";
   const [checkIn, setCheckIn] = useState(() => dateAfter(7));
   const [checkOut, setCheckOut] = useState(() => dateAfter(10));
   const [result, setResult] = useState(null);
@@ -31,9 +29,9 @@ export default function Search({ initialDestination, gatewayUrl, onReview, activ
   const hotel = type === "Hotels";
   const train = type === "Trains";
   useEffect(() => {
-    if (active && !wasActive.current && result && !train && !result.offers) formRef.current.requestSubmit();
+    if (demo && active && !wasActive.current && result && !train && !result.offers) formRef.current.requestSubmit();
     wasActive.current = active;
-  }, [active, result, train]);
+  }, [active, result, train, demo]);
   function discover(name) {
     if (!name) return formRef.current.elements.destination.focus();
     setExplore(name);
@@ -58,6 +56,9 @@ export default function Search({ initialDestination, gatewayUrl, onReview, activ
     for (const [key, value] of form) if (value.trim()) params.set(key, value.trim());
     if (hotel && params.get("checkOut") <= checkIn) { setError("Check-out must be after check-in."); return; }
     const request = ++serial.current;
+    const criteria = { ...Object.fromEntries(params), kind: hotel ? "hotel" : "flight" };
+    const title = hotel ? destination + " / " + checkIn + " to " + checkOut : route;
+    const external = { criteria, external:true, title };
     setExplore(""); setBusy(true); setResult(null); setError("");
     try {
       if (train) {
@@ -66,22 +67,22 @@ export default function Search({ initialDestination, gatewayUrl, onReview, activ
         return;
       }
       if (supplier) {
-        const criteria = { ...Object.fromEntries(params), kind: hotel ? "hotel" : "flight" };
         const data = await lookup(gatewayUrl, criteria);
-        const title = hotel ? destination + " · " + checkIn + " to " + checkOut : route;
         if (request === serial.current) {
-          setResult({ ...data, title, criteria });
+          setResult(data.offers.length ? { ...data, title, criteria } : external);
           if (data.mode === "serpapi") observe(criteria,data.offers);
         }
         return;
       }
+      if(!demo) {setResult(external);return;}
       const resp = await fetch(new URL("/search?" + params, gatewayUrl), { signal: AbortSignal.timeout(10000) });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || "Search is unavailable.");
       if (request === serial.current) setResult({ ...data, criteria:{...Object.fromEntries(params),kind:hotel?"hotel":"flight"}, route, start: params.get("checkIn"), end: params.get("checkOut") });
     } catch (err) {
       if (request === serial.current) {
-        if (train) setResult({ destination, origin, route, routes: [], issue: err.message });
+        if (train) setResult({ destination, origin, route, routes: [], issue: "No live schedule available. Check the operator for this date." });
+        else if(!demo) setResult({...external,issue:"Live prices are unavailable here. Confirm your route and dates on the provider website."});
         else setError(err.message);
       }
     }
@@ -94,15 +95,7 @@ export default function Search({ initialDestination, gatewayUrl, onReview, activ
     <div className="search-body"><section className="search-box" aria-label="Travel search">
       <div className="modes">{["Flights","Hotels","Trains"].map(value => { const Icon = modes[value]; return <button key={value} type="button"
         aria-pressed={value === type} onClick={() => switchType(value)}><Icon size={20}/>{value}</button>})}</div>
-            {!train && <div className="inventory">
-        {connected ? <label>Inventory <select value={supplier ? "duffel" : "sandbox"} onChange={event => {
-          setSource(event.target.value);
-          switchType(type);
-        }}>
-          <option value="duffel">{supplierMode === "serpapi" ? "Google Travel" : supplierMode === "live" ? "Duffel · Live offers" : "Duffel · Test offers"}</option>
-          <option value="sandbox">Local sandbox</option>
-        </select></label> : <small>{supplierMode ? "Booking sandbox · Explore simulated fares and stays" : "Checking availability…"}</small>}
-      </div>}
+      <div className="inventory"><small>{train ? "Confirm schedules and tickets with the rail operator" : demo ? "Simulated prices and availability" : supplier ? "Live prices · Book with the provider" : "Search directly with travel providers"}</small></div>
       <form ref={formRef} key={type} onSubmit={submit} className="search-fields" onChange={() => {
         serial.current++;
         setExplore("");
@@ -134,7 +127,7 @@ export default function Search({ initialDestination, gatewayUrl, onReview, activ
           <option value="">Any amenity</option><option value="35">Free Wi-Fi</option><option value="6">Pool</option>
           <option value="3">Parking</option><option value="7">Fitness center</option><option value="10">Spa</option><option value="19">Pet-friendly</option>
         </select></label>}
-        {!supplier && !train && <label>{hotel ? "Max nightly rate (₹)" : "Max flight fare (₹)"}<input type="number" min="0.01" step="0.01"
+        {demo && !train && <label>{hotel ? "Max nightly rate (₹)" : "Max flight fare (₹)"}<input type="number" min="0.01" step="0.01"
           name={hotel ? "maxHotelPrice" : "maxFlightPrice"} placeholder="Any price" /></label>}
         <button className="primary" disabled={busy || (!train && !supplierMode)}><Magnifier size={19}/>{busy ? "Searching…" : "Search"}</button>
       </form>
@@ -162,16 +155,23 @@ export default function Search({ initialDestination, gatewayUrl, onReview, activ
     {result?.criteria && <div className="save-result"><Save name={result.criteria.destination}/></div>}
     {result && train && <RailResults result={result} />}
     {result?.offers && <SupplierOffers data={result} hotel={hotel} gatewayUrl={gatewayUrl} />}
-    {result && !train && !result.offers && <section className="results"><h2>{hotel ? "Stays in " : "Flights to "}{result.destination}</h2>
-      <p role="status">{rows.length} sandbox {rows.length === 1 ? "option" : "options"} · Simulated prices and availability · Lowest price first</p>
+    {result?.external && <section className="results surface live-trips">
+      <h2>{result.title}</h2>
+      <p>{result.issue || "No live prices to display here. Check availability and complete your booking on the provider's website."}</p>
+      <a className="primary" target="_blank" rel="noreferrer" href={hotel ?
+        "https://www.booking.com/searchresults.html?" + new URLSearchParams({ss:result.criteria.destination,checkin:result.criteria.checkIn,checkout:result.criteria.checkOut,group_adults:result.criteria.adults || 1,no_rooms:1}) :
+        "https://www.google.com/travel/flights?q="+encodeURIComponent(result.title+(result.criteria.returnDate?" return "+result.criteria.returnDate:"")+" for "+(result.criteria.adults||1)+" adults")}>
+        {hotel ? "Check Booking.com" : "Check Google Flights"} <ArrowUpRight size={17}/>
+      </a>
+    </section>}
+    {demo && result && !train && !result.offers && <section className="results"><h2>{hotel ? "Stays in " : "Flights to "}{result.destination}</h2>
+      <p role="status">{rows.length} demo {rows.length === 1 ? "option" : "options"} · Simulated prices and availability · Lowest price first</p>
       <div className="search-links">
         {!rows.length && <p>{!hotel && (!result.originCode || !result.destinationCode)
           ? "Choose a city from the suggestions or try a nearby airport."
           : !hotel && result.originCode === result.destinationCode ? "Both cities use the same airport. Try a train instead."
           : "No available options match these dates and price limit. Try another date or raise the limit."}</p>}
-        <div className="travel-links"><a href={hotel ? "https://www.booking.com/searchresults.html?ss=" + encodeURIComponent(result.destination) + "&checkin=" + result.start + "&checkout=" + result.end :
-          "https://www.google.com/travel/flights?q=" + encodeURIComponent(result.route)} target="_blank" rel="noreferrer">Search live availability ↗</a>
-        <a href="#planner">Build an itinerary →</a></div></div>
+        <div className="travel-links"><a href="#planner">Build an itinerary →</a></div></div>
       {rows.map(item => { const offer = hotel ? hotelOffer(item,result.start,result.end) : flightOffer(item);
         return <article className="offer" key={item.id}><div>
           <h3>{hotel ? item.name : item.airline + " · " + item.flightNumber}</h3>

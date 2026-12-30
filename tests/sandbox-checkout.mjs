@@ -15,7 +15,7 @@ export async function checkCheckout(page, { viaChat = false } = {}) {
     "The checkout check requires a Razorpay Test Mode key");
   assert.ok((await fetch(inbox + "/info", { signal: AbortSignal.timeout(5000) })).ok, "Start Mailpit first");
   await page.goto("http://localhost:5173");
-  await page.waitForFunction(() => typeof window.Razorpay === "function", null, { timeout: 20000 });
+  await page.getByRole("button", { name: "Demo Mode", exact: true }).click();
 
   const email = "checkout-" + randomUUID() + "@example.test";
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -28,7 +28,6 @@ export async function checkCheckout(page, { viaChat = false } = {}) {
   let hotel;
   if (viaChat) {
     await page.getByRole("link", { name: "Plan a Trip" }).click();
-    await page.getByRole("button", { name: "Booking sandbox" }).click();
     const findFlights = async (city) => {
       const r = await fetch("http://localhost:4000/search?destination=" + city);
       assert.ok(r.ok, "Cannot read demo flight dates");
@@ -66,8 +65,6 @@ export async function checkCheckout(page, { viaChat = false } = {}) {
     await options.getByText("Budget Stay").waitFor();
   } else {
     await page.getByRole("button", { name: "Hotels", exact: true }).click();
-    const inventory = page.getByRole("combobox", { name: "Inventory" });
-    if (await inventory.isVisible()) await inventory.selectOption("sandbox");
     await page.getByLabel("Destination city").fill("Goa");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     options = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Budget Stay", exact: true }) });
@@ -91,7 +88,7 @@ export async function checkCheckout(page, { viaChat = false } = {}) {
   const confirmation = page.getByText("Booking ID: " + booking.id, { exact: true }).locator("..");
   const orderResponse = page.waitForResponse(r =>
     r.url() === "http://localhost:4000/payments" && r.request().method() === "POST");
-  await confirmation.getByRole("button", { name: "Pay for booking" }).click();
+  await confirmation.getByRole("button", { name: "Test payment" }).click();
   const order = await orderResponse;
   assert.ok(order.ok(), "Payment order HTTP " + order.status());
   const orderData = await order.json();
