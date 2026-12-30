@@ -22,7 +22,8 @@ test("review links are account-bound and leave booking history empty",async()=>{
   const owner=await account();
   const other=await account();
   const date=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
-  const plan=await request("/assistant/options",owner,{from:"Mumbai",to:"Goa",checkIn:date(14),checkOut:date(17),railOnly:false});
+  // Keep generated fares out of the concurrent Goa search snapshot.
+  const plan=await request("/assistant/options",owner,{from:"Mumbai",to:"Delhi",checkIn:date(14),checkOut:date(17),railOnly:false});
   const path="/assistant/options/"+plan.chatId;
   await request(path,other,undefined,404);
   const reviewed=await request(path,owner);
