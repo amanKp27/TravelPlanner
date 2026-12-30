@@ -42,7 +42,7 @@ npm run stack
 
 Open the [web app](http://localhost:8080), [operations dashboard](http://127.0.0.1:14010) or [test inbox](http://127.0.0.1:18025). Search for a future trip and use Demo Mode to review individual legs. Gemini chat and test payments need provider keys. Container data is separate from the native setup.
 
-[Oracle Cloud deployment](docs/oracle.md) | [Deployment and monitoring](docs/operations.md) | [MCP travel tools](docs/mcp.md) | [Native Windows setup](#first-run-from-a-clean-checkout-on-windows)
+[Render and Neon](docs/render.md) | [Oracle Cloud deployment](docs/oracle.md) | [Deployment and monitoring](docs/operations.md) | [MCP travel tools](docs/mcp.md) | [Native Windows setup](#first-run-from-a-clean-checkout-on-windows)
 
 ## Architecture
 

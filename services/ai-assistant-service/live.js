@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import {openPlanStore} from "./planStore.js";
 import { registerTools } from "./tools.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -8,8 +8,8 @@ import { research, choose, evidence } from "./research.js";
 import { parseGuide } from "./guide.js";
 import { stayNights, todayInIndia } from "../shared/stays.mjs";
 
-const db = new DatabaseSync(process.env.PLANS_DB || new URL("./plans.sqlite", import.meta.url));
-db.exec(`
+const db = await openPlanStore();
+await db.exec(`
   CREATE TABLE IF NOT EXISTS plans (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL, updated TEXT NOT NULL,
     revision TEXT NOT NULL, content TEXT NOT NULL
@@ -65,29 +65,29 @@ Respect interests and the most recent request. Avoid duplicating activities on o
 Only use supplied prices. Never claim a booking or invent train prices, flights or payments.
 No markdown. Never print STOP or RAIL in the summary.`;
 
-function readPlan(owner, id) {
-  const row = db.prepare("SELECT content FROM plans WHERE owner=? AND id=?").get(owner, id);
+async function readPlan(owner, id) {
+  const row = await db.prepare("SELECT content FROM plans WHERE owner=? AND id=?").get(owner, id);
   return row && JSON.parse(row.content);
 }
-function preferences(owner) {
-  return db.prepare("SELECT details FROM preferences WHERE owner=?").get(owner)?.details ?? "";
+async function preferences(owner) {
+  return (await db.prepare("SELECT details FROM preferences WHERE owner=?").get(owner))?.details ?? "";
 }
 
-export function registerLive(app) {
-  registerTools(app,db,readPlan);
-  app.get("/assistant/plans", requireAuth, (req,res) => {
-    const plans = db.prepare("SELECT id,title,updated FROM plans WHERE owner=? ORDER BY updated DESC").all(req.user.id);
-    res.json({ plans, preferences: preferences(req.user.id) });
+export async function registerLive(app) {
+  await registerTools(app,db,readPlan);
+  app.get("/assistant/plans", requireAuth, async (req,res) => {
+    const plans = await db.prepare("SELECT id,title,updated FROM plans WHERE owner=? ORDER BY updated DESC").all(req.user.id);
+    res.json({ plans, preferences: await preferences(req.user.id) });
   });
-  app.get("/assistant/plans/:id", requireAuth, (req,res) => {
-    const plan = readPlan(req.user.id, req.params.id);
+  app.get("/assistant/plans/:id", requireAuth, async (req,res) => {
+    const plan = await readPlan(req.user.id, req.params.id);
     if (!plan) return res.status(404).json({ error: "Plan unavailable." });
     res.json(plan);
   });
-  app.put("/assistant/preferences", requireAuth, (req,res) => {
+  app.put("/assistant/preferences", requireAuth, async (req,res) => {
     const value = z.string().trim().max(600).safeParse(req.body?.details);
     if (!value.success) return res.status(400).json({ error: "Use up to 600 characters." });
-    db.prepare("INSERT INTO preferences VALUES (?,?) ON CONFLICT(owner) DO UPDATE SET details=excluded.details")
+    await db.prepare("INSERT INTO preferences VALUES (?,?) ON CONFLICT(owner) DO UPDATE SET details=excluded.details")
       .run(req.user.id, value.data);
     res.json({ preferences: value.data });
   });
@@ -97,7 +97,7 @@ export function registerLive(app) {
     if (!parsed.success) return res.status(400).json({ error: "Check your dates, traveler count and budget." });
     const { message, id, revision, day, refresh } = parsed.data;
     const owner = req.user.id;
-    const old = id && readPlan(owner, id);
+    const old = id && await readPlan(owner, id);
     if (id && !old) return res.status(404).json({ error: "Plan unavailable." });
     if (old && old.revision !== revision) return res.status(409).json({ error: "Reopen the latest version of this plan." });
     try {
@@ -116,7 +116,7 @@ export function registerLive(app) {
       const same = previous && ["from","to","checkIn","checkOut","adults","mode"].every(k => trip[k] === previous[k]);
       const data = same && !refresh ? old.research : await research(trip);
       const choice = editDate ? old.choice : choose(trip, data, same && old.choice, message);
-      const text = await ask(instructions, { trip, editDate, message, preferences: preferences(owner),
+      const text = await ask(instructions, { trip, editDate, message, preferences: await preferences(owner),
         evidence: evidence(data, choice), previousDays: same ? old.schedule : undefined,
         recentRequests: old?.messages.filter(m => m.author === "You").slice(-4) }, "build-live-itinerary");
       const guide = parseGuide(text, trip);
@@ -134,11 +134,11 @@ export function registerLive(app) {
       const title = trip.from + " → " + trip.to + " · " + trip.checkIn;
       const now = new Date().toISOString();
       if (old) {
-        const update = db.prepare("UPDATE plans SET title=?,updated=?,revision=?,content=? WHERE owner=? AND id=? AND revision=?")
+        const update = await db.prepare("UPDATE plans SET title=?,updated=?,revision=?,content=? WHERE owner=? AND id=? AND revision=?")
           .run(title, now, plan.revision, JSON.stringify(plan), owner, id, revision);
         if (!update.changes) return res.status(409).json({ error: "Plan updated elsewhere. Reopen it first." });
       } else {
-        db.prepare("INSERT INTO plans VALUES (?,?,?,?,?,?)").run(plan.id, owner, title, now, plan.revision, JSON.stringify(plan));
+        await db.prepare("INSERT INTO plans VALUES (?,?,?,?,?,?)").run(plan.id, owner, title, now, plan.revision, JSON.stringify(plan));
       }
       res.json(plan);
     } catch (err) {

@@ -1,4 +1,6 @@
-import cities from "all-the-cities";
+import {DatabaseSync} from "node:sqlite";
+const index=process.env.CITY_INDEX ? new DatabaseSync(process.env.CITY_INDEX,{readOnly:true}) : null;
+const cities=index ? [] : (await import("all-the-cities")).default;
 import { getAirportByIata, findNearbyAirports, calculateDistance } from "airport-data-js/lite";
 import prisma from "./db.js";
 import { dayMs, todayInIndia } from "../../shared/stays.mjs";
@@ -13,6 +15,7 @@ const local = new Map([["Mumbai","BOM"],["Delhi","DEL"],["Goa","GOI"],["Manali",
 // Longitude, latitude for city-centred accommodation searches.
 const centres = { BOM: [72.8777,19.076], DEL: [77.209,28.6139], GOI: [73.8278,15.4909], KUU: [77.1887,32.2432] };
 const destinations = cities.map(c => ({ ...c, key: normalize(c.name) })).sort((a,b) => b.population - a.population);
+const cityCount=index ? index.prepare("SELECT count(*) AS n FROM cities").get().n : destinations.length;
 const byName = new Map();
 for (const city of destinations) {
   if (!byName.has(city.key)) byName.set(city.key, []);
@@ -26,12 +29,12 @@ export function suggest(req, res) {
     for (const name of [...local.keys(), ...aliases.keys()]) {
       if (normalize(name).startsWith(prefix)) matches.add(aliases.get(name) ?? name);
     }
-    for (const city of destinations) {
+    for (const city of (index ? index.prepare("SELECT name,country,key FROM cities WHERE key>=? AND key<? ORDER BY population DESC LIMIT 24").all(prefix,prefix+"\u{10ffff}") : destinations)) {
       if (city.key.startsWith(prefix)) matches.add(city.name + ", " + city.country);
       if (matches.size >= 10) break;
     }
   }
-  res.json({ destinations: [...matches], count: destinations.length });
+  res.json({ destinations: [...matches], count: cityCount });
 }
 
 export async function resolvePlace(input) {
@@ -43,11 +46,11 @@ export async function resolvePlace(input) {
       if (normalize(city) === key || code.toLowerCase() === key) return { city, code, coordinates: centres[code] };
     }
   }
-  const matches = byName.get(key) ?? [];
+  const matches = index ? index.prepare("SELECT * FROM cities WHERE key=? ORDER BY population DESC").all(key) : byName.get(key) ?? [];
   const city = matches.find(c => !country || c.country.toLowerCase() === country ||
     normalize(countries.of(c.country) ?? "") === country);
   if (city) {
-    const [lon, lat] = city.loc.coordinates;
+    const [lon, lat] = index ? [city.lon,city.lat] : city.loc.coordinates;
     const airports = await findNearbyAirports(lat, lon, 200);
     const candidates = airports.filter(a => a.country_code === city.country && a.scheduled_service === "TRUE" &&
       a.iata && a.runway_length && ["large_airport","medium_airport"].includes(a.type));

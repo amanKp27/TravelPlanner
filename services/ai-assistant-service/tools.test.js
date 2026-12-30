@@ -14,7 +14,7 @@ test("trip tools isolate private records, publish snapshots, support group votes
   app.use(express.json());
   const plan={id:"p",revision:"r",inventory:{from:"Mumbai",to:"Goa",interests:"private"},
     messages:["private"],choice:{hotel:{name:"Inn",link:"private"}},schedule:[{date:"2027-01-01",stops:[]}]};
-  registerTools(app,db,(owner,id)=>owner==="a" && id==="p"?plan:null);
+  await registerTools(app,db,(owner,id)=>owner==="a" && id==="p"?plan:null);
   const server=app.listen(0,"127.0.0.1");
   await once(server,"listening");
   t.after(()=>{server.close();db.close();});

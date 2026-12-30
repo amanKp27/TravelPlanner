@@ -23,6 +23,36 @@ jobs:
             fi
           done
       - run: npm run check
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build the single-service image
+        run: docker build -f deploy/render.Dockerfile -t travelplanner-render .
+      - name: Verify PostgreSQL persistence and free-tier memory limit
+        run: |
+          docker network create preview
+          export POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          export DATABASE_URL="postgresql://postgres:$POSTGRES_PASSWORD@preview-db:5432/postgres"
+          export JWT_SECRET=$(openssl rand -hex 32)
+          docker run -d --network preview --name preview-db -e POSTGRES_PASSWORD postgres:17-alpine
+          timeout 60 bash -c 'until docker exec preview-db pg_isready -U postgres; do sleep 2; done'
+          docker run -d --network preview --name preview-app --memory 512m --memory-swap 512m \
+            -p 127.0.0.1:18100:10000 -e DATABASE_URL -e JWT_SECRET travelplanner-render
+          ready() {
+            timeout 150 bash -c 'until curl -fs http://127.0.0.1:18100/health; do sleep 2; done'
+          }
+          ready
+          export GATEWAY_URL=http://127.0.0.1:18100
+          node --test tests/render-smoke.mjs tests/search-smoke.mjs
+          docker restart preview-app
+          ready
+          docker exec preview-db psql -U postgres -c "SELECT count(*) FROM assistant.preferences" -At | grep -qx 1
+          node --test tests/render-smoke.mjs
   containers:
     runs-on: ubuntu-latest
     timeout-minutes: 30

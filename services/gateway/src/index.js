@@ -34,6 +34,7 @@ app.use(
     rateLimit({
         windowMs : 60*1000,
         max : 100,
+        skip: req=>req.path==="/health" || req.path.startsWith("/assets/"),
         standardHeaders : true,
         legacyHeaders : false,
     }),
@@ -60,6 +61,10 @@ app.use((req,res,next)=>{
     res.status(401).json({error:"Your session expired. Sign in again."});
   }
 });
+
+if (process.env.PUBLIC_DIR) {
+  app.use(express.static(process.env.PUBLIC_DIR,{dotfiles:"deny",index:"index.html"}));
+}
 
 const routes = [
   { prefix: "/signup", target: AUTH_SERVICE_URL },

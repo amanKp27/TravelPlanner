@@ -135,6 +135,6 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "something went wrong!" });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, process.env.INTERNAL_HOST, () => {
   console.log("auth-service listening on port " + PORT);
 });

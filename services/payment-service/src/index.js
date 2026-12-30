@@ -221,6 +221,6 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "Something went wrong" });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, process.env.INTERNAL_HOST, () => {
   console.log("payment-service listening on port " + PORT);
 });

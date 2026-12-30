@@ -39,6 +39,14 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok", service: "search-service" });
 });
 
+function adjacentSwap(a,b) {
+  if(a.length!==b.length || a.length<3)return false;
+  for(let i=0;i<a.length-1;i++){
+    if(a[i]!==b[i])return a[i]===b[i+1] && a[i+1]===b[i] && a.slice(i+2)===b.slice(i+2);
+  }
+  return false;
+}
+
 const searchQuerySchema = z.object({
   destination: z.string().trim().max(120).min(1, "destination is required"),
   origin: z.string().min(1).max(120).toUpperCase().optional(), departure: z.iso.date().optional(),
@@ -65,7 +73,12 @@ app.get(
     let match;
     let searchMode = "fuzzy";
     try {
-      match = await matchInventory(parsed.data);
+      if(process.env.COMPACT_STACK) {
+        const cities=await prisma.$queryRaw`SELECT DISTINCT city FROM search.hotels LIMIT 2000`;
+        const city=cities.find(row=>row.city.toLowerCase()===destination.toLowerCase()) ??
+          cities.find(row=>adjacentSwap(row.city.toLowerCase(),destination.toLowerCase()));
+        if(city) match={city:city.city};
+      } else match = await matchInventory(parsed.data);
     } catch (err) {
       searchMode = "exact";
       console.warn("Using exact destination search:", err.message);
@@ -207,6 +220,6 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "something went wrong!" });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, process.env.INTERNAL_HOST, () => {
   console.log("search-service listening on port " + PORT);
 });

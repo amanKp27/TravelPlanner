@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: travelplanner
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: master
+    dockerfilePath: ./deploy/render.Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true

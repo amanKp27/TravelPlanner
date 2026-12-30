@@ -13,7 +13,7 @@ const app = express();
 monitor(app,"ai-assistant-service");
 app.get("/health", (_req, res) => res.json({ service: "ai-assistant-service", status: "ok" }));
 app.use(express.json({ limit: "8kb" }));
-registerLive(app);
+await registerLive(app);
 
 const chats = new Map();
 const idleMs = 30 * 60 * 1000;
@@ -149,6 +149,7 @@ app.post("/assistant/options",requireAuth,async(req,res)=>{
   } catch { res.status(503).json({error:"Could not load booking options. Try again."}); }
 });
 
-app.listen(process.env.PORT || 4005, () => {
-  console.log("AI assistant listening on port", process.env.PORT || 4005);
+const port=process.env.PORT || 4005;
+app.listen(port, process.env.INTERNAL_HOST, () => {
+  console.log("AI assistant listening on port", port);
 });
