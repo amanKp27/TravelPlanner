@@ -1,0 +1,26 @@
+# Use only on the dedicated VM. The base application's ports remain loopback-only.
+services:
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      TRAVEL_HOST: ${TRAVEL_HOST:?Provide the public hostname}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy-config:/config
+    depends_on:
+      web: {condition: service_healthy}
+    networks: [ingress]
+  gateway:
+    environment:
+      FRONTEND_URL: https://${TRAVEL_HOST}
+    networks: [default, ingress]
+  web:
+    networks: [default, ingress]
+networks:
+  ingress:
+volumes:
+  certificates:
+  caddy-config:

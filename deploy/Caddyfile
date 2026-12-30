@@ -1,0 +1,24 @@
+{$TRAVEL_HOST} {
+    encode zstd gzip
+    header {
+        -Server
+        Referrer-Policy no-referrer
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+    @private path /internal /internal/* /ops /ops/* /.env /.git/* /.runtime/*
+    handle @private {
+        respond 404
+    }
+    @api path /health /login /signup /me /me/* /search /search/* /bookings /bookings/* /assistant /assistant/* /payments /payments/* /webhooks/*
+    handle @api {
+        request_body {
+            max_size 128KB
+        }
+        reverse_proxy gateway:4000
+    }
+    handle {
+        reverse_proxy web:8080
+    }
+}

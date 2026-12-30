@@ -33,6 +33,9 @@ jobs:
           node-version: 24
       - run: |
           npm run stack -- init
+          bash -n deploy/oracle.sh
+          TRAVEL_HOST=travel.example.org docker compose --env-file .runtime/stack.env -f compose.yaml -f compose.oci.yaml config --quiet
+          docker run --rm -e TRAVEL_HOST=travel.example.org -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
           docker compose --env-file .runtime/stack.env --profile tools config --quiet
           docker compose --env-file .runtime/stack.env --profile tools build mcp
           npm run stack

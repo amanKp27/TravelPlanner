@@ -101,7 +101,7 @@ export default function Search({ initialDestination, gatewayUrl, onReview, activ
         }}>
           <option value="duffel">{supplierMode === "serpapi" ? "Google Travel" : supplierMode === "live" ? "Duffel · Live offers" : "Duffel · Test offers"}</option>
           <option value="sandbox">Local sandbox</option>
-        </select></label> : <small>{supplierMode ? "Local sandbox · Add a SerpApi key to enable travel supplier searches" : "Checking provider access…"}</small>}
+        </select></label> : <small>{supplierMode ? "Booking sandbox · Explore simulated fares and stays" : "Checking availability…"}</small>}
       </div>}
       <form ref={formRef} key={type} onSubmit={submit} className="search-fields" onChange={() => {
         serial.current++;

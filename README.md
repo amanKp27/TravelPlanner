@@ -2,6 +2,30 @@
 
 Plan a trip, compare dated inventory, approve reservations, and track confirmations. The React app combines a Gemini and LangGraph planner with an explicit traveler review step. Local reservations use simulated inventory, Razorpay Test Mode and Mailpit. Supplier links open external checkout. No airline tickets or hotel vouchers are issued here.
 
+![TravelPlanner destination and flight search](docs/screens/search.jpg)
+
+## Try a two-minute demo
+
+1. Search for a flight from Mumbai to Goa for a future date. Compare the sandbox fares and change the price limit.
+2. Sign in with a test account. In **Plan a Trip**, open **Booking sandbox** and select **Find sandbox reservations**.
+3. Select just the hotel and review the dates and price. Until you approve, the proposal creates no hold.
+4. After approval, open **My Trips**, refresh, and inspect the pending stay. Release it when finished. Payment requires Razorpay test credentials.
+
+<details>
+<summary>Trip review and mobile search</summary>
+
+![Mumbai to Goa itinerary with separately selectable flights and stay](docs/screens/plan.jpg)
+<img src="docs/screens/mobile.jpg" width="300" alt="TravelPlanner mobile search">
+
+</details>
+
+## Engineering highlights
+
+- **Reservation integrity** — The assistant rechecks selected prices and pauses for explicit approval. Booking tests cover concurrent requests and repeated approval.
+- **Payment recovery** — Idempotency records and refund reconciliation support retries after an interrupted provider response.
+- **AI evaluation** — Six LangSmith checks cover tool use, quote accuracy, itinerary coverage and consistency after a hotel change.
+- **Operations** — The private dashboard correlates gateway and downstream requests. GitHub Actions builds a clean stack and tests the user-facing gateway.
+
 ## Quick start with containers
 
 Install Node.js 24 and Docker with Compose v2. From the repository root run:
@@ -12,7 +36,7 @@ npm run stack
 
 Open the [web app](http://localhost:8080), [operations dashboard](http://127.0.0.1:14010) or [test inbox](http://127.0.0.1:18025). Search for a future trip and use Booking sandbox to review individual legs. Gemini chat and test payments need provider keys. Container data is separate from the native setup.
 
-[Deployment and monitoring](docs/operations.md) | [MCP travel tools](docs/mcp.md) | [Native Windows setup](#first-run-from-a-clean-checkout-on-windows)
+[Oracle Cloud deployment](docs/oracle.md) | [Deployment and monitoring](docs/operations.md) | [MCP travel tools](docs/mcp.md) | [Native Windows setup](#first-run-from-a-clean-checkout-on-windows)
 
 ## Architecture
 
