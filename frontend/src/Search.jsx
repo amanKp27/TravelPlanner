@@ -1,0 +1,190 @@
+import { Save, Watch } from "./TripTools.jsx";
+import { Plane, BedDouble, TrainFront, ArrowUpRight, Search as Magnifier, UsersRound, CalendarDays, MapPin, ArrowLeftRight } from "lucide-react";
+const modes = { Flights: Plane, Hotels: BedDouble, Trains: TrainFront };
+import { useState, useRef, useEffect, useContext } from "react";
+import { Tools } from "./toolsContext";
+import { CityField } from "./Guide";
+import { SupplierOffers } from "./SupplierOffers";
+import { lookup } from "./supplier";
+import { Discovery, RailResults } from "./Discovery";
+import { dateAfter, flightTime, money, hotelOffer, flightOffer, nights } from "./travel";
+
+export default function Search({ initialDestination, gatewayUrl, onReview, active, supplierMode }) {
+  const [source, setSource] = useState(null);
+  const { observe } = useContext(Tools);
+  const connected = ["test", "live", "serpapi"].includes(supplierMode);
+  const supplier = connected && source !== "sandbox";
+  const [type, setType] = useState("Flights");
+  const [roundTrip, setRoundTrip] = useState(false);
+  const [departure, setDeparture] = useState(() => dateAfter(7));
+  const [returnDate, setReturnDate] = useState(() => dateAfter(10));
+  const [explore, setExplore] = useState("");
+  const google = supplierMode === "serpapi";
+  const [checkIn, setCheckIn] = useState(() => dateAfter(7));
+  const [checkOut, setCheckOut] = useState(() => dateAfter(10));
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const serial = useRef(0);
+  const formRef = useRef(null);
+  const wasActive = useRef(active);
+  const hotel = type === "Hotels";
+  const train = type === "Trains";
+  useEffect(() => {
+    if (active && !wasActive.current && result && !train && !result.offers) formRef.current.requestSubmit();
+    wasActive.current = active;
+  }, [active, result, train]);
+  function discover(name) {
+    if (!name) return formRef.current.elements.destination.focus();
+    setExplore(name);
+    requestAnimationFrame(()=>document.querySelector(".inspiration .explore")?.scrollIntoView({block:"start"}));
+  }
+  function switchType(value) {
+    setExplore("");
+    serial.current++;
+    setType(value); setResult(null); setError(""); setBusy(false);
+  }
+  async function submit(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const origin = String(form.get("origin") ?? "").trim();
+    const destination = String(form.get("destination")).trim();
+    const route = origin + " to " + destination + " " + form.get("departure");
+    if (!destination || (!hotel && !origin)) {
+      setError("Enter a city or airport code.");
+      return;
+    }
+    const params = new URLSearchParams();
+    for (const [key, value] of form) if (value.trim()) params.set(key, value.trim());
+    if (hotel && params.get("checkOut") <= checkIn) { setError("Check-out must be after check-in."); return; }
+    const request = ++serial.current;
+    setExplore(""); setBusy(true); setResult(null); setError("");
+    try {
+      if (train) {
+        const response = google ? await lookup(gatewayUrl, {kind:"train", origin, destination, departure}) : null;
+        if (request === serial.current) setResult({ destination, origin, route, routes: response?.offers ?? [] });
+        return;
+      }
+      if (supplier) {
+        const criteria = { ...Object.fromEntries(params), kind: hotel ? "hotel" : "flight" };
+        const data = await lookup(gatewayUrl, criteria);
+        const title = hotel ? destination + " · " + checkIn + " to " + checkOut : route;
+        if (request === serial.current) {
+          setResult({ ...data, title, criteria });
+          if (data.mode === "serpapi") observe(criteria,data.offers);
+        }
+        return;
+      }
+      const resp = await fetch(new URL("/search?" + params, gatewayUrl), { signal: AbortSignal.timeout(10000) });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Search is unavailable.");
+      if (request === serial.current) setResult({ ...data, criteria:{...Object.fromEntries(params),kind:hotel?"hotel":"flight"}, route, start: params.get("checkIn"), end: params.get("checkOut") });
+    } catch (err) {
+      if (request === serial.current) {
+        if (train) setResult({ destination, origin, route, routes: [], issue: err.message });
+        else setError(err.message);
+      }
+    }
+    finally { if (request === serial.current) setBusy(false); }
+  }
+  const rows = result && (hotel ? result.hotels : result.flights);
+  return <>
+    <section className="hero"><div className="hero-inner"><h1>Where to <em>next?</em></h1>
+      <p>Find flights, stays and trains for your next adventure.</p></div></section>
+    <div className="search-body"><section className="search-box" aria-label="Travel search">
+      <div className="modes">{["Flights","Hotels","Trains"].map(value => { const Icon = modes[value]; return <button key={value} type="button"
+        aria-pressed={value === type} onClick={() => switchType(value)}><Icon size={20}/>{value}</button>})}</div>
+            {!train && <div className="inventory">
+        {connected ? <label>Inventory <select value={supplier ? "duffel" : "sandbox"} onChange={event => {
+          setSource(event.target.value);
+          switchType(type);
+        }}>
+          <option value="duffel">{supplierMode === "serpapi" ? "Google Travel" : supplierMode === "live" ? "Duffel · Live offers" : "Duffel · Test offers"}</option>
+          <option value="sandbox">Local sandbox</option>
+        </select></label> : <small>{supplierMode ? "Local sandbox · Add a SerpApi key to enable travel supplier searches" : "Checking provider access…"}</small>}
+      </div>}
+      <form ref={formRef} key={type} onSubmit={submit} className="search-fields" onChange={() => {
+        serial.current++;
+        setExplore("");
+        setResult(null);
+        setError("");
+        setBusy(false);
+      }}>
+        {google && supplier && !hotel && !train && <label><ArrowLeftRight/>Trip type<select value={roundTrip ? "round" : "one"} onChange={e=>setRoundTrip(e.target.value === "round")}>
+          <option value="one">One way</option><option value="round">Round trip</option>
+        </select></label>}
+        {!hotel && <CityField gatewayUrl={gatewayUrl} name="origin" label={<><MapPin/>From</>} initial="Mumbai" />}
+        <CityField gatewayUrl={gatewayUrl} name="destination" label={<><MapPin/>Destination city</>} initial={initialDestination || "Goa"} />
+        {hotel ? <><label><CalendarDays/>Check-in<input type="date" name="checkIn" min={dateAfter(0)} required value={checkIn} onChange={e => {
+          const next = e.target.value;
+          setCheckIn(next);
+          if (next && next >= checkOut) setCheckOut(new Date(Date.parse(next) + 3 * 86400000).toISOString().slice(0,10));
+        }} /></label>
+          <label><CalendarDays/>Check-out<input type="date" name="checkOut" min={checkIn} required value={checkOut} onChange={e => setCheckOut(e.target.value)} /></label></>
+          : <label><CalendarDays/>Departure<input type="date" name="departure" min={dateAfter(0)} max={train ? undefined : dateAfter(366)} value={departure} onChange={e=>{
+            const day = e.target.value;
+            setDeparture(day);
+            if (day && day > returnDate) setReturnDate(new Date(Date.parse(day) + 3 * 86400000).toISOString().slice(0,10));
+          }} required /></label>}
+        {google && supplier && !hotel && !train && roundTrip && <label><CalendarDays/>Return<input type="date" name="returnDate" min={departure} required value={returnDate} onChange={e=>setReturnDate(e.target.value)} /></label>}
+        {supplier && !train && <label><UsersRound/>Travelers<select name="adults">
+          {Array.from({ length: google ? (hotel ? 4 : 9) : 1 }, (_,i) => <option key={i} value={i+1}>{i+1} {i ? "adults" : "adult"} · {hotel ? "1 room" : "Economy"}</option>)}
+        </select></label>}
+        {hotel && google && supplier && <label>Amenities<select name="amenity">
+          <option value="">Any amenity</option><option value="35">Free Wi-Fi</option><option value="6">Pool</option>
+          <option value="3">Parking</option><option value="7">Fitness center</option><option value="10">Spa</option><option value="19">Pet-friendly</option>
+        </select></label>}
+        {!supplier && !train && <label>{hotel ? "Max nightly rate (₹)" : "Max flight fare (₹)"}<input type="number" min="0.01" step="0.01"
+          name={hotel ? "maxHotelPrice" : "maxFlightPrice"} placeholder="Any price" /></label>}
+        <button className="primary" disabled={busy || (!train && !supplierMode)}><Magnifier size={19}/>{busy ? "Searching…" : "Search"}</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+    </section>
+    {busy && <div className="loading" role="status" aria-label="Searching"><div/><div/><div/></div>}
+    {!result && !busy && <section className="inspiration">
+      <div className="trip-tools"><h2>Explore destinations</h2>
+        {google && <button className="explore-link" onClick={() => discover(formRef.current.elements.destination.value.trim())}>Explore my destination <ArrowUpRight size={17}/></button>}
+      </div>
+      <div className="destinations">{["Goa","Jaipur","Kyoto","Paris"].map((name,i) =>
+        <div key={name}><button aria-label={name} onClick={() => {
+          formRef.current.elements.destination.value = name;
+          setError("");
+          if (google) discover(name);
+          else formRef.current.elements.destination.focus();
+        }}>
+          <img src={"/"+name.toLowerCase()+".jpg"} alt="" />
+          <span>{name}<small>{["India","India","Japan","France"][i]}</small></span>
+          <ArrowUpRight size={20}/>
+        </button><Save name={name}/></div>)}
+      </div>
+      {explore && <Discovery key={explore} gatewayUrl={gatewayUrl} destination={explore} auto />}
+    </section>}
+    {result?.criteria && <div className="save-result"><Save name={result.criteria.destination}/></div>}
+    {result && train && <RailResults result={result} />}
+    {result?.offers && <SupplierOffers data={result} hotel={hotel} gatewayUrl={gatewayUrl} />}
+    {result && !train && !result.offers && <section className="results"><h2>{hotel ? "Stays in " : "Flights to "}{result.destination}</h2>
+      <p role="status">{rows.length} sandbox {rows.length === 1 ? "option" : "options"} · Simulated prices and availability · Lowest price first</p>
+      <div className="search-links">
+        {!rows.length && <p>{!hotel && (!result.originCode || !result.destinationCode)
+          ? "Choose a city from the suggestions or try a nearby airport."
+          : !hotel && result.originCode === result.destinationCode ? "Both cities use the same airport. Try a train instead."
+          : "No available options match these dates and price limit. Try another date or raise the limit."}</p>}
+        <div className="travel-links"><a href={hotel ? "https://www.booking.com/searchresults.html?ss=" + encodeURIComponent(result.destination) + "&checkin=" + result.start + "&checkout=" + result.end :
+          "https://www.google.com/travel/flights?q=" + encodeURIComponent(result.route)} target="_blank" rel="noreferrer">Search live availability ↗</a>
+        <a href="#planner">Build an itinerary →</a></div></div>
+      {rows.map(item => { const offer = hotel ? hotelOffer(item,result.start,result.end) : flightOffer(item);
+        return <article className="offer" key={item.id}><div>
+          <h3>{hotel ? item.name : item.airline + " · " + item.flightNumber}</h3>
+          <p>{hotel ? item.city + " · " + result.start + " → " + result.end : offer.route}</p>
+          <p>{hotel ? money(offer.unit) + " / night · " + nights(result.start,result.end) + " nights" :
+            flightTime(offer.start) + " → " + flightTime(offer.end)}</p>
+          <p>{hotel ? item.roomsAvailable + " rooms available" : item.seatsAvailable + " seats available"}</p>
+          </div>
+          <div className="offer-price"><strong>{money(offer.total)}</strong><span>{hotel ? "Stay total" : "One-way fare"}</span>
+          <Watch sandbox criteria={result.criteria} offer={{id:item.id,name:hotel?item.name:item.flightNumber,amount:offer.unit,nightly:hotel}}/>
+          <button className="secondary" disabled={!hotel && item.seatsAvailable < 1} onClick={() => onReview(offer)}>
+            {!hotel && item.seatsAvailable < 1 ? "Sold out" : "Review booking"}</button></div></article>;
+      })}</section>}
+    </div>
+  </>;
+}

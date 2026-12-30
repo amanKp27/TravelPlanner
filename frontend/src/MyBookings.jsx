@@ -1,109 +1,85 @@
-import { useState } from "react";
+import TripProgress from "./TripProgress";
+import { Cancellation, Hold } from "./BookingTools";
+import { useEffect, useState } from "react";
 import PayButton from "./PayButton";
+import { dateAfter, flightTime, money } from "./travel";
+import { useBookings } from "./useBookings";
 
-const dateFormat = new Intl.DateTimeFormat("en-IN", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+function group(booking) {
+  if (booking.flight) return Date.parse(booking.flight.arrivalTime) <= Date.now() ? "Past" : "Upcoming";
+  if (booking.checkOut) return booking.checkOut.slice(0,10) <= dateAfter(0) ? "Past" : "Upcoming";
+  return "Undated";
+}
 
-export default function MyBookings({ gatewayUrl, token, formatPrice }) {
-  const [bookings, setBookings] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+const paymentLabels = { SUCCEEDED: "Paid", PENDING: "Payment pending", FAILED: "Payment failed", UNPAID: "Unpaid", UNKNOWN: "Payment status unavailable" };
 
-  async function loadBookings() {
-    setLoading(true);
-    setError("");
+function download(b) {
+  const lines = [
+    "TravelPlanner | Sandbox confirmation - not valid for travel",
+    b.itemName || b.itemType, "Booking ID: " + b.id, "Booking status: " + b.status,
+    b.flight && [b.flight.origin,flightTime(b.flight.departureTime),"-",b.flight.destination,flightTime(b.flight.arrivalTime)].join(" "),
+    b.checkIn && "Stay: " + b.checkIn.slice(0,10) + " to " + b.checkOut.slice(0,10),
+    b.travelerName && "Traveler: "+b.travelerName, b.tripId && "Trip ID: "+b.tripId,
+    "Quantity: " + b.quantity, "Total: " + money(b.totalPriceInr), paymentLabels[b.paymentStatus],
+  ];
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([lines.filter(Boolean).join("\n")], {type:"text/plain;charset=utf-8"}));
+  link.download = "TravelPlanner-" + b.id + ".txt";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+}
 
-    try {
-      const response = await fetch(new URL("/bookings", gatewayUrl), {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(10000),
-      });
-
-      if (response.status === 401) {
-        setBookings(null);
-        setError("Your session has expired. Sign in again to view your bookings.");
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error("Could not load bookings");
-      }
-
-      const data = await response.json();
-      setBookings(data.bookings);
-    } catch {
-      setError("Could not load your latest bookings. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+export default function MyBookings({ gatewayUrl, token, bookingId, batchId }) {
+  const { bookings, loading, error, refresh } = useBookings(gatewayUrl, token);
+  const [filter, setFilter] = useState("All");
+  const watching=batchId && bookings.some(b=>b.tripId===batchId && b.status==="PENDING");
+  useEffect(()=>{
+    if(!watching) return;
+    const timer=setInterval(()=>{if(!document.hidden)refresh();},15000);
+    return ()=>clearInterval(timer);
+  },[watching,refresh]);
+  const rows = bookings.filter(b => batchId ? b.tripId===batchId : bookingId ? b.id === bookingId :
+    filter === "All" || (filter === "Pending" ? b.status === "PENDING" : group(b) === filter));
+  if (batchId) {
+    const order=["Outbound","Stay","Return"];
+    rows.sort((a,b)=>order.indexOf(a.tripLeg)-order.indexOf(b.tripLeg));
   }
-
-  function updateBookingStatus(updatedBooking) {
-    setBookings((current) =>
-        current?.map((booking) =>
-        booking.id === updatedBooking.id
-            ? { ...booking, status: updatedBooking.status }
-            : booking
-        ) ?? null
-    );
-    }
-
-  return (
-    <section className="mb-6 rounded-xl border border-ink/15 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">My bookings</h2>
-        <button
-          type="button"
-          onClick={loadBookings}
-          disabled={loading}
-          className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-paper disabled:opacity-60"
-        >
-          {loading ? "Loading…" : bookings === null ? "View my bookings" : "Refresh bookings"}
-        </button>
+  return <section>
+    <div className="trip-tools">
+      {bookingId || batchId ? <a className="back" href="#trips">← All trips</a> :
+        <div className="modes">{["All","Upcoming","Past","Pending"].map(label =>
+          <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div>}
+      <button className="secondary" disabled={loading} onClick={refresh}>{loading ? "Loading…" : "Refresh bookings"}</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {!loading && !error && !rows.length && <div className="surface">
+      <p>{bookingId || batchId ? "Reservation unavailable." : "No reservations in this view."}</p>
+      <a className="back" href="#search">Find a flight or stay →</a>
+    </div>}
+    {batchId && rows.length>0 && <TripProgress rows={rows} refresh={refresh}/>}
+    {rows.map(b => <article className="offer" key={b.id}>
+      <div>
+        <small>{group(b)} · {b.itemType === "HOTEL" ? "Hotel" : "Flight"}</small>
+        {b.tripId && !batchId && <div><a className="back" href={"#trips/batch/"+b.tripId}>View whole trip and payments</a></div>}
+        <h3>{b.itemName || "Reservation"}</h3>
+        {b.flight && <p>{b.flight.origin} → {b.flight.destination}<br/>{flightTime(b.flight.departureTime)} → {flightTime(b.flight.arrivalTime)}</p>}
+        {b.checkIn && <p>{b.checkIn.slice(0,10)} to {b.checkOut.slice(0,10)}</p>}
+        <p>Booking status: {b.status}</p>
+        <Hold booking={b} refresh={refresh}/>
+        <Cancellation booking={b} refresh={refresh}/>
+        {bookingId || batchId ? <>
+          <p>Booking ID: {b.id}</p>
+          <p>Reserved {flightTime(b.createdAt)} · Quantity {b.quantity}</p>
+          {b.unitPriceInr != null && <p>{money(b.unitPriceInr)} per {b.checkIn ? "room per night" : "seat"}</p>}
+        </> : <a className="back" href={"#trips/" + b.id}>Booking details →</a>}
       </div>
-
-      {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
-
-      {bookings?.length === 0 && (
-        <p className="mt-4 text-sm text-ink/70">You haven’t made any bookings yet.</p>
-      )}
-
-      {bookings?.length > 0 && (
-        <ul className="mt-4 divide-y divide-ink/10">
-          {bookings.map((booking) => (
-            <li key={booking.id} className="py-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-semibold">
-                  {booking.itemName ||
-                    (booking.itemType === "FLIGHT" ? "Flight reservation" : "Hotel reservation")}
-                </h3>
-                <span className="text-sm font-semibold">{booking.status}</span>
-              </div>
-
-              <p className="mt-1 text-sm">
-                {formatPrice(booking.totalPriceInr)} total · Quantity {booking.quantity}
-              </p>
-              <p className="mt-1 text-sm text-ink/70">
-                Booked {dateFormat.format(new Date(booking.createdAt))}
-              </p>
-              <p className="mt-1 break-all text-xs text-ink/60">
-                Booking ID: {booking.id}
-              </p>
-
-              {booking.status === "PENDING" && (
-                <PayButton
-                    gatewayUrl={gatewayUrl}
-                    token={token}
-                    booking={booking}
-                    onBookingChange={updateBookingStatus}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+      <div className="offer-price">
+        <strong>{money(b.totalPriceInr)}</strong>
+        <span>{b.refunds?.length ? "Payment captured" : b.status==="CANCELLED" && b.paymentStatus==="PENDING" ? "Order closed" : paymentLabels[b.paymentStatus]}</span>
+        {b.status === "CONFIRMED" && <button className="secondary" onClick={()=>download(b)}>Download confirmation</button>}
+        {b.status === "PENDING" && b.paymentStatus!=="SUCCEEDED" && group(b) !== "Past" &&
+          <PayButton traveler={b.travelerName ? {name:b.travelerName,email:b.travelerEmail}:undefined} gatewayUrl={gatewayUrl} token={token} booking={b} onBookingChange={refresh} />}
+      </div>
+    </article>)}
+  </section>;
 }

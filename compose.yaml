@@ -1,0 +1,248 @@
+name: travelplanner
+x-api: &api
+  restart: unless-stopped
+  init: true
+  security_opt: [no-new-privileges:true]
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 30s
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: travel
+      POSTGRES_DB: travelplanner
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run npm run stack}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "travel", "-d", "travelplanner"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  rabbit:
+    image: rabbitmq:4-alpine
+    restart: unless-stopped
+    hostname: rabbit
+    environment:
+      RABBITMQ_DEFAULT_USER: travel
+      RABBITMQ_DEFAULT_PASS: ${BROKER_PASSWORD:?Run npm run stack}
+    volumes: [mq:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 8s
+      retries: 18
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports: ["127.0.0.1:18025:8025"]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+  elastic:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes: [search-index:/usr/share/elasticsearch/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=3s"]
+      interval: 10s
+      timeout: 6s
+      retries: 24
+  auth:
+    <<: *api
+    build:
+      context: .
+      dockerfile: deploy/service.Dockerfile
+      args: {SERVICE: auth-service}
+    environment:
+      PORT: "4001"
+      OPS_TOKEN: "${OPS_TOKEN:?Run npm run stack}"
+      JWT_SECRET: "${JWT_SECRET:?Run npm run stack}"
+      DATABASE_URL: "postgresql://travel:${DB_PASSWORD}@postgres:5432/travelplanner?schema=auth"
+    depends_on:
+      postgres: {condition: service_healthy}
+    command: ["sh","-ec","./node_modules/.bin/prisma migrate deploy && exec node src/index.js"]
+  search:
+    <<: *api
+    build:
+      context: .
+      dockerfile: deploy/service.Dockerfile
+      args: {SERVICE: search-service}
+    environment:
+      PORT: "4002"
+      OPS_TOKEN: "${OPS_TOKEN:?Run npm run stack}"
+      INVENTORY_SERVICE_TOKEN: "${INVENTORY_SERVICE_TOKEN:?Run npm run stack}"
+      SERPAPI_KEY: "${SERPAPI_KEY:-}"
+      DUFFEL_ACCESS_TOKEN: "${DUFFEL_ACCESS_TOKEN:-}"
+      ELASTICSEARCH_URL: "http://elastic:9200"
+      DATABASE_URL: "postgresql://travel:${DB_PASSWORD}@postgres:5432/travelplanner?schema=search"
+    depends_on:
+      auth: {condition: service_healthy}
+      elastic: {condition: service_healthy}
+    command: ["sh","-ec","./node_modules/.bin/prisma migrate deploy && npm run demo:refresh && exec node src/index.js"]
+  booking:
+    <<: *api
+    build:
+      context: .
+      dockerfile: deploy/service.Dockerfile
+      args: {SERVICE: booking-service}
+    environment:
+      PORT: "4003"
+      OPS_TOKEN: "${OPS_TOKEN:?Run npm run stack}"
+      JWT_SECRET: "${JWT_SECRET:?Run npm run stack}"
+      BOOKING_SERVICE_TOKEN: "${BOOKING_SERVICE_TOKEN:?Run npm run stack}"
+      INVENTORY_SERVICE_TOKEN: "${INVENTORY_SERVICE_TOKEN:?Run npm run stack}"
+      ADMIN_USER_IDS: "${ADMIN_USER_IDS:-}"
+      SEARCH_SERVICE_URL: "http://search:4002"
+      DATABASE_URL: "postgresql://travel:${DB_PASSWORD}@postgres:5432/travelplanner?schema=booking"
+    depends_on:
+      search: {condition: service_healthy}
+    command: ["sh","-ec","./node_modules/.bin/prisma migrate deploy && exec node src/index.js"]
+  payment:
+    <<: *api
+    build:
+      context: .
+      dockerfile: deploy/service.Dockerfile
+      args: {SERVICE: payment-service}
+    environment:
+      PORT: "4004"
+      OPS_TOKEN: "${OPS_TOKEN:?Run npm run stack}"
+      JWT_SECRET: "${JWT_SECRET:?Run npm run stack}"
+      BOOKING_SERVICE_TOKEN: "${BOOKING_SERVICE_TOKEN:?Run npm run stack}"
+      RAZORPAY_KEY_ID: "${RAZORPAY_KEY_ID:-}"
+      RAZORPAY_KEY_SECRET: "${RAZORPAY_KEY_SECRET:-}"
+      RAZORPAY_WEBHOOK_SECRET: "${RAZORPAY_WEBHOOK_SECRET:-}"
+      BOOKING_SERVICE_URL: "http://booking:4003"
+      REDIS_URL: "redis://redis:6379"
+      DATABASE_URL: "postgresql://travel:${DB_PASSWORD}@postgres:5432/travelplanner?schema=payment"
+    depends_on:
+      booking: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    command: ["sh","-ec","./node_modules/.bin/prisma migrate deploy && exec node src/index.js"]
+  assistant:
+    <<: *api
+    build:
+      context: .
+      dockerfile: deploy/service.Dockerfile
+      args: {SERVICE: ai-assistant-service}
+    environment:
+      PORT: "4005"
+      OPS_TOKEN: "${OPS_TOKEN:?Run npm run stack}"
+      JWT_SECRET: "${JWT_SECRET:?Run npm run stack}"
+      GOOGLE_API_KEY: "${GOOGLE_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-}"
+      LANGSMITH_API_KEY: "${LANGSMITH_API_KEY:-}"
+      PLANS_DB: "/data/plans.sqlite"
+      SEARCH_SERVICE_URL: "http://search:4002"
+      BOOKING_SERVICE_URL: "http://booking:4003"
+      LANGSMITH_TRACING: "${LANGSMITH_TRACING:-false}"
+      LANGSMITH_PROJECT: "${LANGSMITH_PROJECT:-travelplanner}"
+    depends_on:
+      booking: {condition: service_healthy}
+    command: ["node","server.js"]
+    volumes: [plans:/data]
+  worker:
+    <<: *api
+    build:
+      context: .
+      dockerfile: deploy/service.Dockerfile
+      args: {SERVICE: notification-service}
+    environment:
+      PORT: "4006"
+      OPS_TOKEN: "${OPS_TOKEN:?Run npm run stack}"
+      SMTP_HOST: "mailpit"
+      RABBITMQ_URL: "amqp://travel:${BROKER_PASSWORD}@rabbit:5672"
+      WORKER_HOST: "0.0.0.0"
+      DATABASE_URL: "postgresql://travel:${DB_PASSWORD}@postgres:5432/travelplanner?schema=booking"
+    depends_on:
+      payment: {condition: service_healthy}
+      rabbit: {condition: service_healthy}
+      mailpit: {condition: service_healthy}
+    command: ["sh","-ec","node src/setup.js && exec node src/index.js"]
+  gateway:
+    <<: *api
+    build:
+      context: .
+      dockerfile: deploy/service.Dockerfile
+      args: {SERVICE: gateway}
+    environment:
+      PORT: "4000"
+      OPS_TOKEN: "${OPS_TOKEN:?Run npm run stack}"
+      JWT_SECRET: "${JWT_SECRET:?Run npm run stack}"
+      TRUST_EDGE: "1"
+      FRONTEND_URL: "${FRONTEND_URL:-http://localhost:8080}"
+      AUTH_SERVICE_URL: "http://auth:4001"
+      SEARCH_SERVICE_URL: "http://search:4002"
+      BOOKING_SERVICE_URL: "http://booking:4003"
+      PAYMENT_SERVICE_URL: "http://payment:4004"
+      AI_SERVICE_URL: "http://assistant:4005"
+    depends_on:
+      assistant: {condition: service_healthy}
+      payment: {condition: service_healthy}
+  operations:
+    <<: *api
+    build:
+      context: .
+      dockerfile: deploy/service.Dockerfile
+      args: {SERVICE: ai-assistant-service}
+    environment:
+      PORT: "4010"
+      OPS_TOKEN: "${OPS_TOKEN:?Run npm run stack}"
+      LANGSMITH_API_KEY: "${LANGSMITH_API_KEY:-}"
+      OPS_CONTAINER: "1"
+    depends_on:
+      gateway: {condition: service_healthy}
+      worker: {condition: service_healthy}
+    command: ["node","ops.mjs"]
+    ports: ["127.0.0.1:14010:4010"]
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      gateway: {condition: service_healthy}
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  mcp:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: deploy/service.Dockerfile
+      args: {SERVICE: mcp-server}
+    depends_on:
+      gateway: {condition: service_healthy}
+    stdin_open: true
+    command: ["node","server.mjs"]
+    environment:
+      GATEWAY_URL: http://gateway:4000
+      TRAVEL_WEB_URL: ${FRONTEND_URL:-http://localhost:8080}
+      TRAVEL_USER_TOKEN: ${TRAVEL_USER_TOKEN:-}
+volumes:
+  pg:
+  mq:
+  search-index:
+  plans:

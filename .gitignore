@@ -1,9 +1,11 @@
 node_modules/
+.runtime/
 dist/
 .env
 .env.*
 !.env.example
 *.log
+/services/ai-assistant-service/plans.sqlite*
 
 # Local Postman workspace and saved requests contain account details.
 /.postman/

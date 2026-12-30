@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $dbServices = @('services/auth-service', 'services/search-service', 'services/booking-service', 'services/payment-service')
-$packages = $dbServices + @('services/gateway', 'services/notification-service', 'services/ai-assistant-service', 'frontend', 'tests')
+$packages = $dbServices + @('services/gateway', 'services/notification-service', 'services/ai-assistant-service', 'services/mcp-server', 'frontend', 'tests')
 foreach ($package in $packages) {
     Push-Location (Join-Path $root $package)
     try {

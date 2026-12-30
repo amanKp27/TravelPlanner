@@ -60,6 +60,13 @@ export function createPaymentHandler({ fetchBooking, createOrder, keyId }) {
     }
 
     if (existing) {
+      if (existing.status === "PENDING" && existing.bookingId === bookingId) {
+        const response = await fetchBooking(bookingId, req.get("authorization"));
+        if (!response.ok) return res.status(response.status).json({error:"Could not check booking."});
+        const { booking } = await response.json();
+        if (booking.status !== "PENDING" || Date.parse(booking.holdUntil) <= Date.now())
+          return res.status(409).json({error:"This reservation is no longer payable."});
+      }
       return replyWithPayment(existing, 200);
     }
 
@@ -86,7 +93,7 @@ export function createPaymentHandler({ fetchBooking, createOrder, keyId }) {
     if (booking.userId !== userId) {
       return res.status(404).json({ error: "Booking not found" });
     }
-    if (booking.status !== "PENDING") {
+    if (booking.status !== "PENDING" || Date.parse(booking.holdUntil) <= Date.now()) {
       return res.status(409).json({ error: "Booking is not awaiting payment" });
     }
 

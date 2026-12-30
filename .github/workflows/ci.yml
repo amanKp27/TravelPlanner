@@ -1,0 +1,49 @@
+name: TravelPlanner
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install locked dependencies
+        run: |
+          for dir in frontend services/*; do
+            if [ -f "$dir/package-lock.json" ]; then
+              npm ci --prefix "$dir"
+              if [ -f "$dir/prisma/schema.prisma" ]; then
+                DATABASE_URL=postgresql://build:build@localhost/build npm run db:generate --prefix "$dir"
+              fi
+              npm audit --prefix "$dir" --omit=dev --audit-level=high
+            fi
+          done
+      - run: npm run check
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm run stack -- init
+          docker compose --env-file .runtime/stack.env --profile tools config --quiet
+          docker compose --env-file .runtime/stack.env --profile tools build mcp
+          npm run stack
+      - name: Exercise the web proxy, search, approval and monitoring
+        env:
+          GATEWAY_URL: http://127.0.0.1:8080
+          OPS_URL: http://127.0.0.1:14010
+        run: |
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'id="root"'
+          node --test tests/search-smoke.mjs tests/stack-smoke.mjs
+      - if: failure()
+        run: npm run stack -- status
+      - if: always()
+        run: docker compose --env-file .runtime/stack.env down --volumes

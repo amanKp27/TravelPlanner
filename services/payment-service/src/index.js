@@ -1,3 +1,4 @@
+import {monitor} from "../../shared/monitor.mjs";
 import express from "express";
 import dotenv from "dotenv";
 import { z } from "zod";
@@ -6,18 +7,23 @@ import {createPaymentHandler} from "./createPayment.js";
 import { requireAuth } from "./requireAuth.js";
 import crypto from "node:crypto";
 import Razorpay from "razorpay";
+import { startRefunds } from "./refunds.js";
 
 dotenv.config();
 
 const app = express();
+monitor(app,"payment-service");
 const PORT = process.env.PORT || 4004;
 const BOOKING_SERVICE_URL =
   process.env.BOOKING_SERVICE_URL || "http://localhost:4003";
 
-const razorpay = new Razorpay({
+const enabled=Boolean(process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_") && process.env.RAZORPAY_KEY_SECRET);
+const razorpay = enabled && new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID,
   key_secret: process.env.RAZORPAY_KEY_SECRET,
 });
+if (enabled) startRefunds(prisma, razorpay);
+app.use("/payments",(_req,res,next)=>enabled ? next() : res.status(503).json({error:"Razorpay Test Mode is not configured."}));
 
 function asyncHandler(fn) {
   return (req, res, next) => fn(req, res, next).catch(next);
@@ -37,12 +43,14 @@ async function markPaymentSucceeded(payment) {
     `${BOOKING_SERVICE_URL}/internal/bookings/${encodeURIComponent(payment.bookingId)}/confirm`,
     {
       method:"PATCH",
+      signal:AbortSignal.timeout(8000),
       headers:{
         "x-service-token":process.env.BOOKING_SERVICE_TOKEN,
       },
     },
   );
 
+  if (confirmation.status === 409) return { ...updated, refundRequested: true };
   if(!confirmation.ok){
     throw new Error(
       `Booking confirmation failed with HTTP ${confirmation.status}`,
@@ -52,10 +60,27 @@ async function markPaymentSucceeded(payment) {
   return updated;
 }
 
+// A crash after persisting a verified capture can leave the hold pending.
+// Retry only the idempotent confirmation, never the charge.
+async function recoverTripConfirmations() {
+  try {
+    const payments=await prisma.$queryRaw`
+      SELECT p.id,p."bookingId",p.status::text AS status
+      FROM payment.payments p JOIN booking.bookings b ON b.id=p."bookingId"
+      WHERE b."tripId" IS NOT NULL AND b.status='PENDING' AND p.status='SUCCEEDED'
+        AND p."userId"=b."userId" AND p."amountInr"=b."totalPriceInr"
+      ORDER BY b."holdUntil" LIMIT 10`;
+    await Promise.all(payments.map(markPaymentSucceeded));
+  } catch { console.warn("Trip confirmation recovery will retry."); }
+  setTimeout(recoverTripConfirmations,15000).unref();
+}
+recoverTripConfirmations();
+
 app.post(
   "/webhooks/razorpay",
   express.raw({ type: "*/*" }),
   asyncHandler(async (req, res) => {
+    if(!enabled || !process.env.RAZORPAY_WEBHOOK_SECRET) return res.sendStatus(503);
     const signature = req.headers["x-razorpay-signature"];
     const expectedSignature = crypto
       .createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET)
@@ -187,7 +212,7 @@ app.post(
 
     const updated = await markPaymentSucceeded(payment);
 
-    res.json({ payment: updated });
+    res.json({ payment: updated, ...(updated.refundRequested && {code:"REFUND_REQUESTED"}) });
   }),
 );
 

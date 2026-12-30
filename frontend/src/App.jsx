@@ -1,249 +1,108 @@
-import {useState} from "react";
+import { TripTools, TripNav, Journal } from "./TripTools.jsx";
+import { sections } from "./toolsContext";
+import { Group } from "./Group";
+import { Analytics } from "./BookingTools";
+import { Compass, Map, Luggage, UserRound } from "lucide-react";
+const icons = { search: Compass, planner: Map, trips: Luggage };
+import { useEffect, useState } from "react";
+import Travelers from "./Travelers";
 import AccountPanel from "./AccountPanel";
-import ReserveButton from "./ReserveButton";
-import MyBookings from "./MyBookings";
 import TripChat from "./TripChat";
+import MyBookings from "./MyBookings";
+import Search from "./Search";
+import Review from "./Review";
+import Itinerary from "./Itinerary";
+import { api } from "./toolsContext";
 
-const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL || "http://localhost:4000";
+const gatewayUrl = import.meta.env.VITE_GATEWAY_URL || (import.meta.env.PROD ? location.origin : "http://localhost:4000");
+import { money } from "./travel";
+const pages = { search: "Search", planner: "Plan a Trip", trips: "My Trips" };
+function saved(key) {
+  try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
+}
+function currentPage() { return location.hash.slice(1) || "search"; }
 
-const departureInIndia = new Intl.DateTimeFormat("en-IN", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Asia/Kolkata",
-});
-
-const rupees = new Intl.NumberFormat("en-IN",{
-  style : "currency",
-  currency:"INR",
-  maximumFractionDigits:0,
-});
-
-function ResultSection({title,count,emptyMessage,children}){
-  return(
-    <section>
-      <div className="mb-3 flex items-baseline gap-2 border-b border-ink/15 pb-2">
-        <h2 className="text-xl font-bold">{title}</h2>
-        <span className="text-sm text-ink/60">({count})</span>
-      </div>
-
-      {count>0 ? (
-        <ul className="space-y-3">{children}</ul>
-      ) : (
-        <p className="text-sm text-ink/70">{emptyMessage}</p>
-      )}
-    </section>
-  );
+function PreparedTrip({id,token,...props}) {
+  const [plan,setPlan]=useState(null);
+  const [error,setError]=useState("");
+  useEffect(()=>{
+    api(gatewayUrl,token,"/assistant/options/"+encodeURIComponent(id)).then(setPlan).catch(e=>setError(e.message));
+  },[token,id]);
+  return <div className="page narrow"><h1>Review your trip</h1>
+    {error ? <p role="alert">{error}</p> : plan ?
+      <Itinerary {...props} token={token} active plan={plan} inventory={plan.inventory} selection={plan.selection}/> :
+      <p role="status">Loading booking options…</p>}
+  </div>;
 }
 
 export default function App() {
-  const [destination, setDestination] = useState("");
-  const [results, setResults] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [session, setSession] = useState(null);
-
-  async function handleSearch(event) {
-    event.preventDefault();
-
-    const city = destination.trim();
-    const filters = new FormData(event.currentTarget);
-    setResults(null);
-    setError("");
-
-    if (!city) {
-      setError("Enter a destination city.");
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const url = new URL("/search", GATEWAY_URL);
-      url.searchParams.set("destination", city);
-      for (const field of ["maxFlightPrice", "maxHotelPrice"]) {
-        const value = filters.get(field);
-        if (value) url.searchParams.set(field, value);
-      }
-
-      const response = await fetch(url, {
-        signal: AbortSignal.timeout(10000),
-      });
-
-      if (response.status === 429) {
-        setError("Too many searches. Wait a moment and try again.");
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error("Search request failed");
-      }
-
-      const data = await response.json();
-      setResults(data);
-    } catch {
-      setError("Search is unavailable right now. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+  const [page, setPage] = useState(currentPage);
+  const [session, setSession] = useState(() => saved("travel.session"));
+  const [selection, setSelection] = useState(() => saved("travel.review"));
+  const [returnTo, setReturnTo] = useState("search");
+  const [supplierMode, setSupplierMode] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(new URL("/search/supplier", gatewayUrl), { signal: controller.signal })
+      .then(response => response.json())
+      .then(data => setSupplierMode(data.mode ?? "offline"))
+      .catch(() => { if (!controller.signal.aborted) setSupplierMode("offline"); });
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    const change = () => { setPage(currentPage()); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  function saveReview(value) {
+    setSelection(value);
+    sessionStorage.setItem("travel.review", JSON.stringify(value));
   }
-
-  return (
-    <main className="min-h-screen bg-paper px-5 py-12 text-ink sm:px-8">
-      <div className="mx-auto max-w-4xl">
-        <header className="mb-8">
-          <p className="mb-2 font-mono text-sm text-pine">Travel Planner</p>
-          <h1 className="text-3xl font-bold sm:text-5xl">
-            Find flights and hotels
-          </h1>
-        </header>
-
-        <AccountPanel 
-          gatewayUrl={GATEWAY_URL}
-          session={session}
-          onSessionChange={setSession}
-        />
-
-        {session && (
-          <TripChat 
-            key={session.user.id}
-            gatewayUrl={GATEWAY_URL}
-            token={session.token}
-          />
-        )}
-
-        {session && (
-          <MyBookings
-            key={session.user.id}
-            gatewayUrl={GATEWAY_URL}
-            token={session.token}
-            formatPrice={rupees.format}
-          />
-        )}
-
-        <form
-          onSubmit={handleSearch}
-          className="rounded-2xl bg-ink p-5 text-paper sm:p-6"
-        >
-          <label htmlFor="destination" className="mb-2 block font-semibold">
-            Destination city
-          </label>
-
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <input
-              id="destination"
-              name="destination"
-              type="search"
-              placeholder="e.g. Goa or Manali"
-              value={destination}
-              onChange={(event) => setDestination(event.target.value)}
-              required
-              className="min-w-0 flex-1 rounded-lg bg-paper px-4 py-3 text-ink
-                         placeholder:text-ink/50 focus:outline-2 focus:outline-marigold"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="rounded-lg bg-marigold px-6 py-3 font-bold text-ink
-                         hover:brightness-95 disabled:opacity-60"
-            >
-              {loading ? "Searching…" : "Search"}
-            </button>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {[
-              ["maxFlightPrice", "Max flight fare (₹)"],
-              ["maxHotelPrice", "Max hotel price per night (₹)"],
-            ].map(([name, label]) => (
-              <label key={name} className="grid gap-1 text-sm font-semibold">
-                {label}
-                <input name={name} type="number" min="0.01" step="0.01" placeholder="Any price"
-                  className="min-w-0 rounded-lg bg-paper px-3 py-2 text-ink placeholder:text-ink/50" />
-              </label>
-            ))}
-          </div>
-        </form>
-
-        {error && (
-          <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-red-800">
-            {error}
-          </p>
-        )}
-
-        <p role="status" className="my-6 text-sm text-ink/70">
-          {loading && "Looking for flights and hotels…"}
-          {results &&
-            `Found ${results.flights.length} flights and ${results.hotels.length} hotels for ${results.destination}.`}
-          {results?.searchMode === "exact" && " Fuzzy search is offline. Use the exact city name."}
-        </p>
-
-        {results && (
-          <div className="grid gap-8 sm:grid-cols-2">
-            <ResultSection
-              title="Flights"
-              count={results.flights.length}
-              emptyMessage={`No flights found for ${results.destination}.`}
-            >
-              {results.flights.map((flight) => (
-                <li key={flight.id} className="rounded-xl border border-ink/15 p-4">
-                  <h3 className="font-semibold">
-                    {flight.airline} · {flight.flightNumber}
-                  </h3>
-                  <p className="mt-1 text-sm text-ink/70">
-                    {flight.origin} → {flight.destination}
-                  </p>
-                  <p className="text-sm text-ink/70">
-                    Departs <time dateTime={flight.departureTime}>{departureInIndia.format(new Date(flight.departureTime))} IST</time>
-                  </p>
-                  <p className="mt-3 font-semibold">
-                    {rupees.format(flight.priceInr)}
-                  </p>
-                  <ReserveButton 
-                    key={session?.user.id ?? "guest"}
-                    gatewayUrl={GATEWAY_URL}
-                    token={session?.token}
-                    itemType="FLIGHT"
-                    itemId={flight.id}
-                    unavailable={
-                      new Date(flight.departureTime).getTime() <= Date.now()
-                        ? "Flight has departed"
-                        : flight.seatsAvailable<1
-                          ? "Sold out"
-                          : ""
-                    }
-                    formatPrice={rupees.format}
-                  />
-                </li>
-              ))}
-            </ResultSection>
-
-            <ResultSection
-              title="Hotels"
-              count={results.hotels.length}
-              emptyMessage={`No hotels found for ${results.destination}.`}
-            >
-              {results.hotels.map((hotel) => (
-                <li key={hotel.id} className="rounded-xl border border-ink/15 p-4">
-                  <h3 className="font-semibold">{hotel.name}</h3>
-                  <p className="mt-1 text-sm text-ink/70">{hotel.city}</p>
-                  <p className="mt-3">
-                    <strong>{rupees.format(hotel.pricePerNightInr)}</strong>
-                    <span className="text-sm text-ink/70"> / night</span>
-                  </p>
-                  <ReserveButton
-                    key={session?.user.id ?? "guest"}
-                    gatewayUrl={GATEWAY_URL}
-                    token={session?.token}
-                    itemType="HOTEL"
-                    itemId={hotel.id}
-                    unavailable={hotel.roomsAvailable < 1 ? "Sold out" : ""}
-                    formatPrice={rupees.format}
-                  />
-                </li>
-              ))}
-            </ResultSection>
-          </div>
-        )}
-      </div>
+  function review(item) {
+    saveReview({ ...item, requestId: crypto.randomUUID() });
+    location.hash = "review";
+  }
+  function changeSession(value) {
+    setSession(value);
+    sessionStorage.setItem("travel.session", JSON.stringify(value));
+    if (!value) {
+      saveReview(null);
+      sessionStorage.removeItem("travel.plan");
+    }
+    location.hash = value ? returnTo : "search";
+  }
+  function signIn(target) { setReturnTo(target); location.hash = "account"; }
+  const common = { user: session?.user, gatewayUrl, token: session?.token, formatPrice: money };
+  const [destination,setDestination]=useState(null);
+  const group=page.startsWith("group/");
+  const trips = Object.hasOwn(sections,page) || page.startsWith("trips/");
+  const batchId = page.startsWith("trips/batch/") && page.split("/")[2];
+  const bookingId = trips && !batchId && page.split("/")[1];
+  const proposal=page.startsWith("proposal/");
+  const gated = !session && (page === "planner" || trips || proposal);
+  return <TripTools key={session?.user.id ?? "guest"} {...common} page={page} signIn={signIn}>
+    <header className="mast"><div className="mast-inner">
+      <a href="#search" className="wordmark">Travel<em>Planner</em></a>
+      <nav aria-label="Main navigation">{Object.entries(pages).map(([id, name]) => { const Icon = icons[id]; return <a key={id} href={"#" + id} aria-current={(page === id || (trips && id === "trips")) ? "page" : undefined}><Icon size={18} />{name}</a>;})}</nav>
+      <button className="account-link" onClick={() => signIn(page === "account" ? "search" : page)}><UserRound size={17}/>{session ? "Account" : "Sign in"}</button>
+    </div></header>
+    <main>
+      <div hidden={page !== "search"}><Search key={destination?.key} initialDestination={destination?.name} supplierMode={supplierMode} gatewayUrl={gatewayUrl} onReview={review} active={page === "search"} /></div>
+      {session && <div className="page" hidden={page !== "planner"}><TripChat supplierMode={supplierMode} key={session.user.id} userId={session.user.id} {...common} active={page === "planner"} onReview={review} /></div>}
+      {trips && session && <div className="page"><h1>{batchId ? "Trip checkout" : bookingId ? "Booking details" : "My Trips"}</h1><TripNav page={bookingId || batchId?"trips":page}/>
+        {page==="admin"?<Analytics/>:batchId || bookingId || page==="trips"?<MyBookings {...common} key={page} bookingId={bookingId} batchId={batchId}/>:
+          <Journal key={page} page={page} openDestination={name=>{setDestination({name,key:crypto.randomUUID()});location.hash="search";}}/>}</div>}
+      {proposal && session && <PreparedTrip key={page} {...common} id={page.slice(9)} onReview={review}/>}
+      {(page === "account" || gated) && <div className="page narrow"><h1>{proposal?"Review your trip":gated ? pages[trips ? "trips" : page] : "Your account"}</h1>
+        {gated && <p className="intro">Sign in to {page === "planner" ? "plan your trip" : "see your reservations"}.</p>}
+        <AccountPanel gatewayUrl={gatewayUrl} session={session} onSessionChange={value => {
+          changeSession(value); if (gated && value) location.hash = page;
+        }} />{session && <Travelers {...common} />}</div>}
+      {page === "review" && <div className="page narrow"><a className="back" href="#search">← Search</a><h1>Booking review</h1>
+        {selection ? <Review key={selection.requestId} {...common} selection={selection} save={saveReview} signIn={() => signIn("review")} />
+          : <p>Select a flight or hotel to review its price and dates.</p>}</div>}
+      {group && <Group key={page} code={page.slice(6)}/>}
+      {!proposal && !group && !trips && !(page in pages) && !["account","review"].includes(page) && <div className="page"><h1>Page unavailable</h1><a href="#search">Return to search</a></div>}
     </main>
-  );
+  </TripTools>;
 }

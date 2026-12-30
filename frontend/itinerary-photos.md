@@ -1,0 +1,28 @@
+# Itinerary thumbnails
+
+Local illustrative photos from Unsplash are stored in `public/stops` at 400 × 300 pixels. They are used when a matching supplier image is missing or fails to load. The enlarged view identifies illustrative photos.
+
+- [airport.jpg](https://images.unsplash.com/photo-1517479149777-5f3b1511d5ad)
+- [airportHall.jpg](https://images.unsplash.com/photo-1488646953014-85cb44e25828)
+- [arrival.jpg](https://images.unsplash.com/photo-1517400508447-f8dd518b86db)
+- [beach.jpg](https://images.unsplash.com/photo-1507525428034-b723cf961d3e)
+- [cafe.jpg](https://images.unsplash.com/photo-1442512595331-e89e73853f31)
+- [city.jpg](https://images.unsplash.com/photo-1519608487953-e999c86e7455)
+- [departure.jpg](https://images.unsplash.com/photo-1436491865332-7a61a109cc05)
+- [gallery.jpg](https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5)
+- [hotel.jpg](https://images.unsplash.com/photo-1566073771259-6a8506099945)
+- [market.jpg](https://images.unsplash.com/photo-1488459716781-31db52582fe9)
+- [meal.jpg](https://images.unsplash.com/photo-1517248135467-4c7edcad34c4)
+- [museum.jpg](https://images.unsplash.com/photo-1561214115-f2f134cc4912)
+- [park.jpg](https://images.unsplash.com/photo-1441974231531-c6227db76b6e)
+- [plane.jpg](https://images.unsplash.com/photo-1540339832862-474599807836)
+- [room.jpg](https://images.unsplash.com/photo-1611892440504-42a792e24d32)
+- [shopping.jpg](https://images.unsplash.com/photo-1441986300917-64674bd600d8)
+- [singapore.jpg](https://images.unsplash.com/photo-1525625293386-3f8f99389edd)
+- [sky.jpg](https://images.unsplash.com/photo-1503220317375-aaad61436b1b)
+- [street.jpg](https://images.unsplash.com/photo-1519501025264-65ba15a82390)
+- [taxi.jpg](https://images.unsplash.com/photo-1511527844068-006b95d162c2)
+- [terminal.jpg](https://images.unsplash.com/photo-1530521954074-e64f6810b32d)
+- [train.jpg](https://images.unsplash.com/photo-1474487548417-781cb71495f3)
+- [walk.jpg](https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1)
+- [wing.jpg](https://images.unsplash.com/photo-1495594059084-33752639b9c3)

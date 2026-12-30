@@ -146,7 +146,7 @@ test("confirmed booking reaches the local inbox", async (t) => {
     function startWorker() {
       return spawn(process.execPath, ["src/index.js"], {
         cwd: new URL("../", import.meta.url), stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
-        env: { ...process.env, DATABASE_URL: dbUrl.href, NOTIFICATION_QUEUE: workQueue },
+        env: { ...process.env, DATABASE_URL: dbUrl.href, NOTIFICATION_QUEUE: workQueue, WORKER_HEALTH_PORT: "0" },
       });
     }
     async function stopWorker() {

@@ -4,6 +4,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import dotenv from "dotenv";
 
@@ -21,6 +22,42 @@ const pool = new pg.Pool({
 });
 
 let testFlightId;
+
+test("dated stays quote the full price and serialize overlapping last-room requests", async t => {
+  const itemId = randomUUID();
+  const userId = randomUUID();
+  const token = jwt.sign({ sub: userId }, JWT_SECRET);
+  const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  const date = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  const input = { itemType: "HOTEL", itemId, quantity: 1, checkIn: date(7), checkOut: date(10), expectedTotalInr: 2700 };
+  const post = (path, body) => fetch(BOOKING_URL + path, { method: "POST", headers, body: JSON.stringify(body) });
+  await pool.query('INSERT INTO hotels (id, name, city, "pricePerNightInr", "roomsAvailable") VALUES ($1,$2,$3,900,1)', [itemId,"Race Inn","Race City"]);
+  t.after(async () => {
+    await pool.query('DELETE FROM booking.bookings WHERE "itemId" = $1',[itemId]);
+    await pool.query('DELETE FROM hotels WHERE id = $1',[itemId]);
+  });
+  const quote = await post("/bookings/quote", input);
+  assert.equal(quote.status, 200);
+  assert.equal((await quote.json()).quote.totalPriceInr, 2700);
+  assert.equal((await post("/bookings", { ...input, expectedTotalInr: 900 })).status, 409);
+  const contenders = [
+    { ...input, requestId: randomUUID() },
+    { ...input, checkIn: date(8), checkOut: date(11), requestId: randomUUID() },
+  ];
+  const replies = await Promise.all(contenders.map(body => post("/bookings",body)));
+  assert.deepEqual(replies.map(r => r.status).sort(), [201,409]);
+  const winner = replies.findIndex(r => r.status === 201);
+  const first = (await replies[winner].json()).booking;
+  assert.equal(first.totalPriceInr, 2700);
+  assert.equal(first.unitPriceInr, 900);
+  const replay = await post("/bookings",contenders[winner]);
+  assert.equal(replay.status, 200);
+  assert.equal((await replay.json()).booking.id,first.id);
+  assert.equal((await post("/bookings/quote", input)).status, 409);
+  const next = await post("/bookings",{ ...input, checkIn: first.checkOut.slice(0,10), checkOut: date(14), expectedTotalInr: undefined });
+  assert.equal(next.status, 201);
+  assert.equal((await post("/bookings",{ ...input, checkOut: input.checkIn })).status, 400);
+});
 
 before(async () => {
   // A dedicated test flight, not one of the real seeded ones -- so this

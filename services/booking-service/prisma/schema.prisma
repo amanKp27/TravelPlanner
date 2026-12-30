@@ -24,11 +24,37 @@ model Booking {
     itemId String
     quantity Int @default(1)
     totalPriceInr Float
+    checkIn DateTime? @db.Date
+    checkOut DateTime? @db.Date
+    unitPriceInr Float?
+    requestId String?
     status BookingStatus @default(PENDING)
+    holdUntil DateTime?
+    tripId String?
+    tripLeg String?
+    travelerName String?
+    travelerEmail String?
+    cancelReason String?
+    refunds Refund[]
     createdAt DateTime @default(now())
 
     @@index([userId])
+    @@unique([userId, requestId])
+    @@unique([userId, tripId, tripLeg])
+    @@index([itemId, checkIn, checkOut])
+    @@index([status, holdUntil])
     @@map("bookings")
+}
+
+model Refund {
+    paymentId String @id
+    bookingId String
+    booking Booking @relation(fields: [bookingId], references: [id])
+    state String @default("REQUESTED")
+    reference String?
+    nextCheck DateTime @default(now()) @db.Timestamptz(6)
+    @@index([bookingId])
+    @@map("refunds")
 }
 
 model OutboxEvent {

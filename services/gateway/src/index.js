@@ -1,3 +1,7 @@
+import jwt from "jsonwebtoken";
+import {parseEnv} from "node:util";
+import {readFileSync,existsSync} from "node:fs";
+import {monitor} from "../../shared/monitor.mjs";
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
@@ -7,6 +11,11 @@ import {createProxyMiddleware} from "http-proxy-middleware";
 dotenv.config();
 
 const app = express();
+monitor(app,"gateway");
+const authFile=new URL("../../auth-service/.env",import.meta.url);
+const secret=process.env.JWT_SECRET || (existsSync(authFile) && parseEnv(readFileSync(authFile,"utf8")).JWT_SECRET);
+if(!secret) throw Error("Set the gateway JWT_SECRET to the auth service signing secret");
+if(process.env.TRUST_EDGE==="1") app.set("trust proxy",1);
 const PORT = process.env.PORT || 4000;
 
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || "http://localhost:4001";
@@ -34,6 +43,24 @@ app.get("/health",(_req,res) => {
     res.json({status : "ok",service : "gateway"});
 });
 
+app.use(["/signup","/login"],rateLimit({windowMs:60000,limit:15,standardHeaders:true,legacyHeaders:false,
+  message:{error:"Too many authentication attempts. Try again shortly."}}));
+app.use((req,res,next)=>{
+  const path=req.path;
+  if(req.method==="OPTIONS" || (req.method==="POST" && path==="/bookings/quote") ||
+    (req.method==="GET" && /^\/assistant\/tools\/group\/[a-f0-9-]{36}$/i.test(path))) return next();
+  if(!/^\/(me|assistant|bookings|payments)(?:\/|$)/.test(path)) return next();
+  try {
+    const header=req.get("authorization") || "";
+    if(!header.startsWith("Bearer ")) throw Error();
+    const user=jwt.verify(header.slice(7),secret,{algorithms:["HS256"]});
+    if(typeof user.sub!=="string" || !user.sub) throw Error();
+    next();
+  } catch {
+    res.status(401).json({error:"Your session expired. Sign in again."});
+  }
+});
+
 const routes = [
   { prefix: "/signup", target: AUTH_SERVICE_URL },
   { prefix: "/login", target: AUTH_SERVICE_URL },
@@ -46,7 +73,7 @@ const routes = [
 ];
 
 for(const {prefix,target} of routes){
-    app.use(createProxyMiddleware({target,changeOrigin:true,pathFilter:prefix}));
+    app.use(createProxyMiddleware({target,changeOrigin:true,proxyTimeout:210000,pathFilter:path=>path===prefix || path.startsWith(prefix+"/")}));
 }
 
 app.use((req, res) => {

@@ -1,6 +1,37 @@
 # TravelPlanner
 
-TravelPlanner is a local trip-planning and booking demo. The assistant searches flight and hotel inventory to quote a trip and revise it in chat. The traveler then reserves an individual seat or room from search results and pays through Razorpay Test Mode. A confirmed booking produces an email in Mailpit.
+Plan a trip, compare dated inventory, approve reservations, and track confirmations. The React app combines a Gemini and LangGraph planner with an explicit traveler review step. Local reservations use simulated inventory, Razorpay Test Mode and Mailpit. Supplier links open external checkout. No airline tickets or hotel vouchers are issued here.
+
+## Quick start with containers
+
+Install Node.js 24 and Docker with Compose v2. From the repository root run:
+
+```sh
+npm run stack
+```
+
+Open the [web app](http://localhost:8080), [operations dashboard](http://127.0.0.1:14010) or [test inbox](http://127.0.0.1:18025). Search for a future trip and use Booking sandbox to review individual legs. Gemini chat and test payments need provider keys. Container data is separate from the native setup.
+
+[Deployment and monitoring](docs/operations.md) | [MCP travel tools](docs/mcp.md) | [Native Windows setup](#first-run-from-a-clean-checkout-on-windows)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Web[React / Nginx] --> Gateway
+  MCP[Local MCP host] --> Gateway
+  Gateway --> Auth & Search & Booking & Payment & Assistant
+  Assistant --> Search & Booking
+  Assistant --> SQLite & Gemini & LangSmith
+  Booking --> Search
+  Payment --> Redis & Booking & Razorpay
+  Search --> Elasticsearch
+  Auth & Booking & Search & Payment --> PostgreSQL
+  PostgreSQL --> Worker
+  Worker --> RabbitMQ --> Worker
+  Worker --> Mailpit
+  Operations --> Gateway & Auth & Search & Booking & Payment & Assistant & Worker & LangSmith
+```
 
 ## First run from a clean checkout on Windows
 
@@ -40,17 +71,84 @@ The first command generates shared signing and service credentials and writes th
    npm.cmd --prefix services/notification-service run db:setup
    ```
 
-3. Start the gateway, auth, search, booking, payment, assistant, notification worker, and frontend using the eight service commands in [run.txt](run.txt). Run each in its own terminal. Reuse services that are already running.
+3. Run `npm.cmd start` once. Use `npm.cmd run status` to check readiness. Open [operations](http://127.0.0.1:4010) to inspect requests and evaluations.
 4. Open the [web app](http://localhost:5173). Sign in and check that the [local inbox](http://127.0.0.1:8025/) opens.
 
-## Walk through a trip
+## SerpApi flight and hotel search
 
-1. In chat, ask **Plan four days in Goa from Mumbai, from CHECK-IN to CHECK-OUT, under ₹30,000 with Seaside Inn.** Substitute the dates printed by the seed. Ask **Keep the flights and switch to the cheapest hotel. How much would I save?** For the seeded three-night stay, switching from ₹1,800 to ₹900 per night saves ₹2,700.
-2. In destination search, enter **Gao**, set the maximum flight fare to **3800** and maximum nightly hotel price to **1000**. The seeded results include Air India AI-663 and Budget Stay in Goa.
-3. Reserve one available room, open checkout, and complete the Razorpay test payment. Check that the booking shows **CONFIRMED**. Copy the booking ID and find the email with that ID in its subject in Mailpit.
-4. Open the assistant run in your configured LangSmith project to show the inventory tool call and the follow-up conversation.
+Set `SERPAPI_KEY` in the private `services/search-service/.env` file and refresh the browser. SerpApi takes priority when both providers are configured. Search supports one-way and round-trip flights for up to nine adults and single-room hotel searches for up to four adults. Select an outbound flight to see return options. Fares are in INR. Complete payment on the seller's website. External bookings are managed by that seller.
+
+Choosing a return flight, checking sellers, searching transit, and loading attraction photos can each use a provider search. Flight and hotel result filters run locally, while changing the requested hotel amenity requires another search. Train results are transit directions with a preference for rail starting at 06:00 IST. Check seat availability and ticket prices with the operator. Hotel and attraction coordinates appear on an interactive OpenStreetMap map.
+
+## Optional Duffel flight and hotel search
+
+Create an access token in the [Duffel dashboard](https://app.duffel.com/) and set `DUFFEL_ACCESS_TOKEN` in the private `services/search-service/.env` file. Refresh the web app. Search selects Duffel when its token is configured and SerpApi is absent. Choose **Local sandbox** to exercise Razorpay and the local booking system. The planner also offers provider comparisons for outbound flights, hotels and return flights.
+
+Provider searches use one adult, economy or one room. Hotel searches use a 10 km radius around the resolved destination. Results retain the supplier currency. Use **Refresh fare** or **Check room rates** before making a decision. This integration supports offer discovery and rechecking. Issuing tickets and purchasing hotel reservations require a separate supplier checkout and payment integration.
+
+## Live trip planner
+
+Open **Plan a Trip** and sign in. Add your saved travel preferences and enter a route, dates, budget and interests. The live planner uses Gemini, SerpApi and Open-Meteo. It compares independent one-way flight quotes and hotel stay totals. A daily allowance applies to the whole group on every travel day, including check-out. The optional rail estimate covers both directions for the group. Unpriced rail travel leaves a partial total. Forecasts are available only within the [Open-Meteo forecast horizon](https://open-meteo.com/en/docs).
+
+Use **Revise day** below a schedule to change one date while keeping the other days and quotes. **Refresh prices** repeats provider research. Saved conversations and preferences are scoped to each signed-in account in `services/ai-assistant-service/plans.sqlite`, created locally at startup and excluded from Git. Download the text guide for offline access or use the browser print dialog to save a PDF.
+
+Live offers open seller checkout. The **Booking sandbox** tab uses local inventory for approved reservations, Razorpay test payments and Mailpit confirmations.
+
+## Walk through a sandbox trip
+
+The sandbox resolves cities from GeoNames via `all-the-cities` and nearby airports via `airport-data-js`. Dated searches and the planner share PostgreSQL inventory. When no schedule exists for a supported airport pair and date within the next 366 days, the search service creates simulated flights. Cities without existing hotels receive simulated lodging options. Existing reservations continue to count against availability. All flight dates and times in the booking interface use IST.
+
+Use **Search live availability** to check supplier sites. Sandbox fares, hotels, reservations, and Razorpay test payments are for demonstrations only.
+
+1. In **Booking sandbox**, ask **Plan four days in Goa from Mumbai, from CHECK-IN to CHECK-OUT, under ₹30,000 with Seaside Inn.** Substitute the dates printed by the seed. Ask **Keep the flights and switch to the cheapest hotel. How much would I save?** For the seeded three-night stay, switching from ₹1,800 to ₹900 per night saves ₹2,700.
+2. Check the selected flights, hotel, and estimated total beside the chat. Choose **Review hotel** to reserve only the selected stay. Each flight has its own reservation. **Review booking options** lists alternatives. You can also open **Search** as a guest. Try **Gao** in the destination field with the seeded dates. Under **Flights**, a ₹3,800 fare cap includes AI-663 from Mumbai. Under **Hotels**, a ₹1,000 nightly cap includes Budget Stay when rooms are available.
+3. Review the dates and full quoted price, sign in if prompted, and confirm the reservation. Three nights at Budget Stay cost ₹2,700 for one room. Complete the Razorpay test payment, then open **My Trips** to check the confirmed reservation. Find the matching booking ID in Mailpit.
+4. Refresh **My Trips** and open **Booking details** to verify the travel dates, amount, and payment status. Use **Pending** to resume an unfinished payment. Open the assistant run in LangSmith to inspect the inventory lookup and follow-up conversation.
+
+## Assistant checkout
+
+Open **Plan a Trip → Booking sandbox** after signing in. Build a plan in chat or choose **Find sandbox reservations** for a quick search with the current route and dates. The quick path selects the lowest available flight fares and room price for one traveler. Train-only searches offer the stay separately. Live itineraries can start a separate sandbox search for the same dates. Seller offers and train links never create local reservations.
+
+1. Select up to three items, choose a saved traveler or enter the name and contact email, and choose **Check prices and review**. The LangGraph workflow checks each item and pauses for approval. A quote expires in two minutes and holds no inventory.
+2. Review any changed prices. **Approve and reserve** saves the traveler details with the reservations. The booking service rechecks availability and the approved prices inside a single transaction. A conflict rolls back all new holds. An identical retry returns the original group.
+3. Open **My Trips → View whole trip and payments** to resume after refresh. Complete a separate Razorpay test payment for each item before its 15-minute hold expires. The account inbox receives one confirmation per item. **Release remaining holds** cancels unpaid items only. Individual paid cancellations follow the existing refund rules.
+
+Unapproved quotes live in the assistant process. A restart requires a new quote. Committed groups persist in PostgreSQL. Direct ticket issuance and external seller checkout are outside this sandbox workflow.
+
+Run `node --test services/ai-assistant-service/bookingAgent.test.js` for price-change, expiry and recovery cases. With local services running, `node tests/booking-agent.mjs` creates an isolated user and three sandbox holds, simulates dismissal of checkout and releases those holds. It does not charge a payment method.
+
+## Trip tools and sandbox booking management
+
+On an existing installation, deploy booking migrations and regenerate the client as shown below before restarting services. With the infrastructure running, use `node scripts/local.mjs` to start missing app processes or `node scripts/local.mjs --check` to check default ports. The email worker reports its last successful polling cycle on loopback port 4006. Restart older processes first so that the launcher sees their new health endpoints.
+
+- Sign in and open **My Trips** for bookings, wishlist, expenses and price alerts. Destination and expense records are private to the account. Expenses are manually entered in INR and grouped by trip name.
+- Choose **Watch price** on a sandbox or Google Travel result. The app checks sandbox watches while open and updates matching live offers on repeat searches. **Check price** requests a fresh search. The lower-price banner is in-app only. Acknowledging it changes the comparison price.
+- Open a saved **Live planner** trip and expand **Share itinerary & plan together**. Anyone with the link can read the published route, transport, hotel and daily notes. Review those notes for personal information. Signed-in guests can suggest and vote. The owner edits the plan and explicitly republishes changes. Revocation removes group ideas and disables the link. Localhost links require access to this local app.
+- New sandbox bookings hold inventory for 15 minutes. The worker checks overdue holds every 15 seconds. Existing undated holds retain their previous behavior. Use **Cancel booking** in My Trips to return inventory. Confirmed bookings can be cancelled before departure or before the hotel check-in day in India. A late captured payment reported by verification or webhook is queued for a test refund if its booking has closed.
+- Only Razorpay test keys enable refund processing. A cancelled booking and a processed refund are separate states. Refresh My Trips for the provider status. Investigate FAILED or REVIEW entries against the provider dashboard before taking further action. Transactions with external travel sellers must be managed with that seller.
+- No administrator is assigned by default. Analytics require a trusted user ID in the booking service's private `ADMIN_USER_IDS` environment variable. Multiple IDs use commas. The server checks access on every analytics request. The dashboard shows aggregate sandbox figures by booking date in IST.
+
+The following checks use the running local stack. The browser checks create test accounts and the trip tools check creates and cancels a sandbox stay. The booking check uses an isolated flight fixture in the configured development database. The refund test uses a simulated provider.
+
+```powershell
+node --test services/ai-assistant-service/tools.test.js services/payment-service/test/refunds.test.js
+node tests/group-planning.mjs
+node tests/trip-tools.mjs
+Push-Location services/booking-service
+node lifecycle-check.mjs
+Pop-Location
+```
 
 ## Repeat the checks
+
+Dated hotel reservations use the booking and search schemas in the same PostgreSQL database. Pending and confirmed stays hold rooms from check-in up to check-out. Older bookings keep their original totals and their existing inventory deductions. On an existing checkout, apply pending booking migrations and regenerate the client before starting the booking service.
+
+```powershell
+Push-Location services/booking-service
+node node_modules/prisma/build/index.js migrate deploy
+npm.cmd run db:generate
+Pop-Location
+```
 
 The search check reads the running gateway. The checkout check opens Edge, creates a test account, and reserves one room in the development database. Complete the hosted test payment in the browser.
 
@@ -58,5 +156,7 @@ The search check reads the running gateway. The checkout check opens Edge, creat
 npm.cmd --prefix tests run test:search
 npm.cmd --prefix tests run test:checkout
 ```
+
+To exercise checkout from a live Gemini conversation, run `npm.cmd --prefix tests run test:checkout -- --chat` with the assistant running. This check finds a seeded three-night Mumbai–Goa trip, checks the hotel ID and nightly price against the chat inventory, and verifies the confirmed booking and its Mailpit email. Each run reserves one Budget Stay room.
 
 The notification integration suite uses a disposable PostgreSQL database and isolated RabbitMQ queues to exercise retries and worker restarts. [Notification test prerequisites](services/notification-service/README.md#integration-test)

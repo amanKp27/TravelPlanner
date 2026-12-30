@@ -1,3 +1,4 @@
+import {monitor} from "../../shared/monitor.mjs";
 import express from "express";
 import dotenv from "dotenv";
 import { z } from "zod";
@@ -8,6 +9,7 @@ import { requireAuth } from "./requireAuth.js";
 dotenv.config();
 
 const app = express();
+monitor(app,"auth-service");
 const PORT = process.env.PORT || 4001;
 
 app.use(express.json());
@@ -23,9 +25,9 @@ app.get("/health", (_req, res) => {
 
 //validation schema for signup request
 const signupSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  name: z.string().optional(),
+  email: z.string().max(254).email(),
+  password: z.string().max(128).min(8, "Password must be at least 8 characters"),
+  name: z.string().trim().max(100).optional(),
 });
 
 //req -> express json parser -> zod validation -> check existing email -> bcrypt hash password -> prisma create user -> generate jwt -> return token and user
@@ -64,7 +66,7 @@ app.post(
 
 //validation schema for login request
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().max(254).email(),
   password: z.string().min(1),
 });
 

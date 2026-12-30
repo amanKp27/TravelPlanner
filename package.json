@@ -1,0 +1,13 @@
+{
+  "name":"travelplanner",
+  "private":true,
+  "engines":{"node":">=24"},
+  "scripts":{
+    "start":"node scripts/local.mjs",
+    "status":"node scripts/local.mjs --check",
+    "stack":"node scripts/stack.mjs",
+    "test":"node --test services/ai-assistant-service/*.test.js services/search-service/*.test.js services/payment-service/test/refunds.test.js services/mcp-server/*.test.mjs tests/itinerary-photos.mjs tests/operations.mjs",
+    "check":"npm run lint --prefix frontend && npm run build --prefix frontend && npm test",
+    "eval:goa":"npm run evaluate --prefix services/ai-assistant-service"
+  }
+}

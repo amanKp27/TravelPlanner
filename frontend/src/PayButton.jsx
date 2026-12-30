@@ -1,6 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-export default function PayButton({ gatewayUrl, token, booking, onBookingChange }) {
+export default function PayButton({ traveler, gatewayUrl, token, booking, onBookingChange }) {
+  const [expired,setExpired]=useState(false);
+  useEffect(()=>{
+    if(!booking.holdUntil) return;
+    const timer=setTimeout(()=>setExpired(true),Math.max(0,Date.parse(booking.holdUntil)-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[booking.holdUntil]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [verification, setVerification] = useState(null);
@@ -47,6 +53,11 @@ export default function PayButton({ gatewayUrl, token, booking, onBookingChange 
       },
     );
 
+    if (result.code === "REFUND_REQUESTED") {
+      setMessage("Reservation closed. Check My Trips for the test refund.");
+      await refreshBooking();
+      return;
+    }
     if (result.code === "CAPTURE_PENDING") {
       setMessage("Payment authorized. Check again shortly for confirmation.");
       return;
@@ -101,6 +112,8 @@ export default function PayButton({ gatewayUrl, token, booking, onBookingChange 
           amount: Math.round(order.payment.amountInr * 100),
           currency: "INR",
           name: "Travel Planner",
+          theme: { color: "#ad4729" },
+          ...(traveler && { prefill: traveler }),
           description: `${booking.itemType === "HOTEL" ? "Hotel" : "Flight"} reservation`,
           handler: resolve,
           modal: { ondismiss: () => resolve(null) },
@@ -133,6 +146,7 @@ export default function PayButton({ gatewayUrl, token, booking, onBookingChange 
     }
   }
 
+  if (expired && !verification && !checkingBooking) return null;
   return (
     <div className="mt-4">
       <button

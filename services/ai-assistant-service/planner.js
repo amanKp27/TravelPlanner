@@ -4,11 +4,9 @@ import {createAgent,tool} from "langchain";
 import {ChatGoogle} from "@langchain/google";
 import {z} from "zod";
 
-if (!process.env.GOOGLE_API_KEY || !process.env.GEMINI_MODEL) {
-  throw new Error("Set GOOGLE_API_KEY and GEMINI_MODEL in the assistant's .env");
-}
+export const configured=Boolean(process.env.GOOGLE_API_KEY && process.env.GEMINI_MODEL);
 
-const airports = z.enum(["BOM", "DEL", "GOI", "KUU"]);
+const airports = z.string().trim().min(1).max(120);
 
 const searchInventory = tool(
     async({from,to,checkIn,checkOut,budgetInr}) => {
@@ -22,7 +20,6 @@ const searchInventory = tool(
             url.searchParams.set("budgetInr",String(budgetInr));
         }
 
-        console.log(`\n[search_inventory] ${url.pathname}${url.search}`);
 
         try{
             const response = await fetch(url,{signal : AbortSignal.timeout(8000)});
@@ -42,7 +39,7 @@ const searchInventory = tool(
     {
         name:"search_inventory",
         description:"look up available outbound and return flights and hotel stay estimates " +
-        "for on traveller and one room on specific dates in india.",
+        "for one traveler. Use BOM for Mumbai, DEL for Delhi, GOI for Goa and KUU for Manali. For every other destination use the full city and country name. Empty results mean no local inventory.",
         schema: z.object({
             from : airports.describe("Departure airport : Mumbai = BOM, Delhi = DEL, Goa = GOI, Manali = KUU"),
             to : airports.describe("Destination airport, using the same mapping"),
@@ -53,29 +50,54 @@ const searchInventory = tool(
     },
 );
 
-const planner = createAgent({
+const planner = configured && createAgent({
     model : new ChatGoogle({
         model:process.env.GEMINI_MODEL,
         apiKey:process.env.GOOGLE_API_KEY,
         maxRetries:1,
     }),
     tools : [searchInventory],
-    systemPrompt : `You plan Indian trips for one traveler and one hotel room.
+    systemPrompt : `You plan worldwide trips for one traveler and one hotel room.
 Ask for missing departure city, destination, or travel dates before searching.
 Use search_inventory before quoting flights, hotels, availability, or prices.
-Use only the returned inventory. If the tool fails, explain that the lookup failed.
+Use only the returned inventory. These are simulated sandbox prices, flights and
+hotels. Explicitly identify them as examples, never as real travel arrangements.
+Never present a simulated hotel as a real location or give directions to it.
+If the tool fails, explain that the lookup failed.
 For a round-trip quote, select the cheapest returned outbound and inbound flights:
 the tool's hotel subtotalInr already includes those two flights plus the hotel stay.
 Show flight numbers, hotel name, nights, stay price, and subtotal in INR.
+When you select or revise a hotel, end with a separate line HOTEL_ID: followed
+by its exact id from search_inventory. Choose one hotel for the quote.
+For a cheaper hotel request, switch to the cheapest available option.
 State that the subtotal covers flights and lodging; meals and activities are extra.
 If either flight leg is missing, explain which leg is missing. Never invent a fare.
 Respect the user's hotel preference. For follow-ups, preserve the previous route,
 dates, budget, and selections unless the user asks to change them.
-Hotel prices are estimates. You can suggest a plan; booking happens in the web app.
+Hotel prices are estimates. Only the approval button can reserve local inventory.
+If asked to book, prepare the desired selections and direct the traveler to select the
+items and check prices in the booking panel. Explain that only explicit approval places
+15-minute sandbox holds and each test payment requires a separate checkout.
+Never ask for traveler contact details in chat. Trains require separate operator checkout.
+Never claim to have booked, purchased or confirmed anything. Never ask for payment details.
+Even with no local inventory, plan the full trip, suggest a suitable neighborhood
+for accommodation and explain how to reach it. Never present suggested services as live.
+Call search_inventory again if the route or dates change. For every complete trip
+include a practical rail option (station names, transfers, approximate duration, how
+to check schedules) or explain why rail isn't feasible. Respect train-only requests.
+Use destination local time worldwide. IST applies only to India.
 When the traveler asks for a day-by-day itinerary, use the most recently
 selected flights, hotel, dates, and quoted subtotal from this conversation.
 If those details are missing, ask for them or use search_inventory.
 
+Always provide the whole day-by-day itinerary for a complete route and dates, even
+without a specific request. Use a short summary, then output plain lines exactly:
+RAIL|route and guidance
+STOP|YYYY-MM-DD|HH:MM|specific place name|activity, duration and connecting transport
+Use several STOP lines for every date including arrival and departure. Use 24h time.
+Cluster nearby sights, name local meals and breaks, allow for transfers, opening days,
+check-in, luggage, return buffers, and give alternatives for weather or closures.
+Do not make up exact departure times, entry rules, prices or opening hours.
 Include one dated entry for every calendar day from check-in through check-out.
 Four days and three nights means four entries. Use Indian local time (IST)
 when interpreting flight timestamps. Schedule arrival-day suggestions after
@@ -90,6 +112,7 @@ flights and hotel unless the traveler asks to change them.
 });
 
 export async function runTurn(history, message, chatId) {
+  if(!configured) throw new Error("Configure GOOGLE_API_KEY and GEMINI_MODEL.");
   const result = await planner.invoke(
     {messages : [...history, {role:"user",content:message}]},
     {
@@ -97,7 +120,7 @@ export async function runTurn(history, message, chatId) {
         tags : ["trip-planning"],
         metadata : chatId ? {thread_id : chatId} : {},
         recursionLimit : 8,
-        signal : AbortSignal.timeout(60000),
+        signal : AbortSignal.timeout(120000),
     },
   );
 
@@ -111,7 +134,8 @@ export async function runTurn(history, message, chatId) {
 
   if (!reply.trim()) throw new Error("The planner returned an empty reply.");
 
-  return { messages: result.messages, reply };
+  const hotelId = reply.match(/^HOTEL_ID:\s*(\S+)/m)?.[1];
+  return { messages: result.messages, reply: reply.replace(/^HOTEL_ID:.*$/gm, "").trim(), hotelId };
 }
 
 // Start the terminal chat only when this file is run directly.

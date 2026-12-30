@@ -95,7 +95,16 @@ async function deliver(pool, mailer, eventId) {
       text: [
         "Your " + payload.itemType.toLowerCase() + " booking is confirmed.",
         "Booking ID: " + payload.bookingId,
-        "Quantity: " + payload.quantity,
+          ...(payload.tripId ? ["Trip ID: " + payload.tripId + " · " + payload.tripLeg, "Sandbox confirmation only. Not valid for travel."] : []),
+        ...(payload.checkIn ? ["Stay: " + payload.checkIn + " to " + payload.checkOut] : []),
+          ...(payload.flight ? [
+            payload.flight.flightNumber + " " + payload.flight.origin + " to " + payload.flight.destination,
+            ...["departureTime", "arrivalTime"].map((key, index) =>
+              (index ? "Arrival: " : "Departure: ") + new Date(payload.flight[key]).toLocaleString("en-IN", {
+                dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
+              }) + " IST"),
+          ] : []),
+          "Quantity: " + payload.quantity,
         "Total: INR " + payload.totalPriceInr,
       ].join("\n"),
     });

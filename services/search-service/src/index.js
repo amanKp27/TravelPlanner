@@ -1,8 +1,12 @@
+import {monitor} from "../../shared/monitor.mjs";
 import express from "express";
+import { supplier } from "./duffel.js";
+import { suggest, resolvePlace, ensureRoute, ensureStays } from "./catalog.js";
 import dotenv from "dotenv";
 import { z } from "zod";
 import prisma from "./db.js";
 import {searchTrip} from "./tripSearch.js";
+import { availableHotels, todayInIndia, dayMs } from "../../shared/stays.mjs";
 import { matchInventory } from "./inventoryIndex.js";
 import {requireServiceToken} from "../../shared/internalAuth.mjs";
 
@@ -11,9 +15,21 @@ dotenv.config();
 const requireBookingService = requireServiceToken("INVENTORY_SERVICE_TOKEN");
 
 const app = express();
+monitor(app,"search-service");
 const PORT = process.env.PORT || 4002;
 
 app.use(express.json());
+
+app.get("/search/destinations", suggest);
+app.get("/search/location", asyncHandler(async (req, res) => {
+  const input = z.string().trim().min(1).max(120).safeParse(req.query.city);
+  if (!input.success) return res.status(400).json({ error: "Choose a city." });
+  const place = await resolvePlace(input.data);
+  if (!place) return res.status(404).json({ error: "City unavailable." });
+  res.json(place);
+}));
+app.get("/search/supplier", supplier);
+app.post("/search/supplier", supplier);
 
 function asyncHandler(fn) {
   return (req, res, next) => fn(req, res, next).catch(next);
@@ -24,7 +40,9 @@ app.get("/health", (_req, res) => {
 });
 
 const searchQuerySchema = z.object({
-  destination: z.string().trim().min(1, "destination is required"),
+  destination: z.string().trim().max(120).min(1, "destination is required"),
+  origin: z.string().min(1).max(120).toUpperCase().optional(), departure: z.iso.date().optional(),
+  checkIn: z.iso.date().optional(), checkOut: z.iso.date().optional(),
   maxFlightPrice: z.coerce.number().positive().optional(),
   maxHotelPrice: z.coerce.number().positive().optional(),
 });
@@ -39,6 +57,11 @@ app.get(
     }
 
     const { destination, maxFlightPrice, maxHotelPrice } = parsed.data;
+    const { origin, departure, checkIn, checkOut } = parsed.data;
+    if ((checkIn || checkOut) && (!checkIn || !checkOut || checkIn < todayInIndia() || checkOut <= checkIn))
+      return res.status(400).json({ error: "Choose valid stay dates." });
+    if (departure && departure < todayInIndia()) return res.status(400).json({ error: "Choose a future departure." });
+    const midnight = departure && Date.parse(departure + "T00:00:00+05:30");
     let match;
     let searchMode = "fuzzy";
     try {
@@ -47,14 +70,26 @@ app.get(
       searchMode = "exact";
       console.warn("Using exact destination search:", err.message);
     }
-    const city = match?.city ?? destination;
+    const [source, target] = await Promise.all([resolvePlace(origin), resolvePlace(destination)]);
+    const place = !destination.includes(",") && match && (!target || destination.toLowerCase() === "gao")
+      ? await resolvePlace(match.city) : target;
+    const city = place?.city ?? match?.city ?? destination;
+    if (departure && source && place && source.city === place.city) {
+      return res.status(400).json({ error: "Choose two different cities." });
+    }
+    await Promise.all([
+      ensureRoute(source, place, departure),
+      checkIn && ensureStays(place),
+    ]);
+    const route = departure && source?.code && place?.code;
+
 
     const [flights, hotels] = await Promise.all([
       prisma.flight.findMany({
         where: {
-          destinationCity: { equals: city, mode: "insensitive" },
-          ...(match && { id: { in: match.flights } }),
-          departureTime: { gt: new Date() },
+          ...(route ? { destination: place.code } : { destinationCity: { equals: city, mode: "insensitive" } }),
+          ...(origin && { origin: source?.code ?? origin }),
+          departureTime: departure ? { gt: new Date(), gte: new Date(midnight), lt: new Date(midnight + dayMs) } : { gt: new Date() },
           ...(maxFlightPrice ? { priceInr: { lte: maxFlightPrice } } : {}),
         },
         orderBy: [{ priceInr: "asc" }, { departureTime: "asc" }, { id: "asc" }],
@@ -62,14 +97,14 @@ app.get(
       prisma.hotel.findMany({
         where: {
           city: { equals: city, mode: "insensitive" },
-          ...(match && { id: { in: match.hotels } }),
           ...(maxHotelPrice ? { pricePerNightInr: { lte: maxHotelPrice } } : {}),
         },
         orderBy: { pricePerNightInr: "asc" },
       }),
     ]);
 
-    res.json({ destination: city, flights, hotels, searchMode });
+    const stays = checkIn ? (await availableHotels(prisma, hotels, checkIn, checkOut)).filter(h => h.roomsAvailable > 0) : hotels;
+    res.json({ destination: city, flights, hotels: stays, searchMode, originCode: source?.code, destinationCode: place?.code });
   }),
 );
 
@@ -127,26 +162,7 @@ app.patch(
 app.patch(
   "/internal/hotels/:id/reserve",
   requireBookingService,
-  asyncHandler(async (req, res) => {
-    const parsed = reserveSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.issues[0].message });
-    }
-
-    const result = await reserveInventory({
-      model: prisma.hotel,
-      id: req.params.id,
-      availabilityField: "roomsAvailable",
-      ...parsed.data,
-    });
-
-    if (result.error === "not_found") return res.status(404).json({ error: "Hotel not found" });
-    if (result.error === "unavailable") {
-      return res.status(409).json({ error: "Not enough rooms available", roomsAvailable: result.current.roomsAvailable });
-    }
-
-    res.json({ hotel: result.item });
-  }),
+  (_req, res) => res.status(410).json({ error: "Reserve dated hotel stays through POST /bookings." }),
 );
 
 const itemLookupSchema = z.object({
@@ -168,7 +184,7 @@ app.post(
     const [flights, hotels] = await Promise.all([
       prisma.flight.findMany({
         where: { id: { in: flightIds } },
-        select: { id: true, airline: true, flightNumber: true },
+        select: { id: true, airline: true, flightNumber: true, origin: true, destination: true, departureTime: true, arrivalTime: true },
       }),
       prisma.hotel.findMany({
         where: { id: { in: hotelIds } },
@@ -177,6 +193,7 @@ app.post(
     ]);
 
     return res.json({
+      schedules: Object.fromEntries(flights.map(f => [f.id, f])),
       flights: Object.fromEntries(
         flights.map((f) => [f.id, `${f.airline} · ${f.flightNumber}`]),
       ),

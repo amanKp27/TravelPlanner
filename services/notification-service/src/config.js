@@ -23,7 +23,7 @@ export function createPool(connectionString = databaseUrl) {
 
 export function createMailer() {
   return nodemailer.createTransport({
-    host: "127.0.0.1", port: 1025, secure: false,
+    host: env.SMTP_HOST || "127.0.0.1", port: 1025, secure: false,
     allowInternalNetworkInterfaces: true,
     connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 10000,
   });

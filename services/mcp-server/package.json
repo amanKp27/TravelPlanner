@@ -1,0 +1,7 @@
+{
+  "name":"travelplanner-mcp",
+  "private":true,
+  "type":"module",
+  "scripts":{"start":"node server.mjs","test":"node --test"},
+  "dependencies":{"@modelcontextprotocol/sdk":"^1.24.0","zod":"^4.0.0"}
+}

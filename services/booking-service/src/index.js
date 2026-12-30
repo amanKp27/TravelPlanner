@@ -1,7 +1,10 @@
+import {monitor} from "../../shared/monitor.mjs";
 import express from "express";
 import dotenv from "dotenv";
 import { z } from "zod";
+import { reserve, reserveItinerary } from "./reserve.js";
 import { prisma } from "./db.js";
+import { registerLifecycle, release, queueRefunds } from "./lifecycle.js";
 import { requireAuth } from "./requireAuth.js";
 import {requireServiceToken} from "../../shared/internalAuth.mjs";
 
@@ -10,11 +13,13 @@ dotenv.config();
 const requirePaymentService = requireServiceToken("BOOKING_SERVICE_TOKEN");
 
 const app = express();
+monitor(app,"booking-service");
 const PORT = process.env.PORT || 4003;
 const SEARCH_SERVICE_URL =
   process.env.SEARCH_SERVICE_URL || "http://localhost:4002";
 
 app.use(express.json());
+registerLifecycle(app, requireAuth);
 
 function asyncHandler(fn) {
   return (req, res, next) => fn(req, res, next).catch(next);
@@ -28,7 +33,33 @@ const bookingSchema = z.object({
   itemType: z.enum(["FLIGHT", "HOTEL"]),
   itemId: z.string().min(1),
   quantity: z.coerce.number().int().positive(),
-});
+  checkIn: z.iso.date().optional(), checkOut: z.iso.date().optional(),
+  requestId: z.uuid().optional(), expectedTotalInr: z.number().nonnegative().optional(),
+}).refine(v => v.itemType === "HOTEL" || (!v.checkIn && !v.checkOut), "Stay dates apply only to hotels");
+
+app.post("/bookings/itinerary", requireAuth, asyncHandler(async (req, res) => {
+  const meta = z.object({tripId:z.uuid(),travelerName:z.string().trim().min(1).max(100),
+    travelerEmail:z.email().max(254)}).optional().safeParse(req.body?.group);
+  if (!meta.success) return res.status(400).json({error:"Check the traveler name and contact email."});
+  const schema=meta.data ? bookingSchema.safeExtend({tripLeg:z.enum(["Outbound","Stay","Return"])})
+    .refine(i=>(i.itemType==="HOTEL")===(i.tripLeg==="Stay")) : bookingSchema;
+  const parsed = z.array(schema).min(1).max(3).safeParse(req.body?.items);
+  if (!parsed.success || parsed.data.some(i => !i.requestId || i.quantity !== 1 || i.expectedTotalInr == null)) {
+    return res.status(400).json({ error: "Each reservation requires an approved price and reference." });
+  }
+  if (meta.data && (new Set(parsed.data.map(i=>i.tripLeg)).size!==parsed.data.length ||
+      new Set(parsed.data.map(i=>i.requestId)).size!==parsed.data.length))
+    return res.status(400).json({error:"Choose each leg only once."});
+  const { status, ...body } = await reserveItinerary(req.user.id, parsed.data,meta.data);
+  res.status(status).json(body);
+}));
+
+app.post("/bookings/quote", asyncHandler(async (req, res) => {
+  const parsed = bookingSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const { status, ...body } = await reserve(null, parsed.data, { quoteOnly: true });
+  res.status(status).json(body);
+}));
 
 app.post(
   "/bookings",
@@ -39,46 +70,8 @@ app.post(
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
-    const { itemType, itemId, quantity } = parsed.data;
-    const path = itemType === "FLIGHT" ? "flights" : "hotels";
-
-    let reserveRes;
-
-    try {
-      reserveRes = await fetch(
-        `${SEARCH_SERVICE_URL}/internal/${path}/${encodeURIComponent(itemId)}/reserve`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json", "x-service-token": process.env.INVENTORY_SERVICE_TOKEN },
-          body: JSON.stringify({ quantity }),
-        },
-      );
-    } catch {
-      return res.status(503).json({
-        error: "could not reach search-service to check availability",
-      });
-    }
-
-    const reservedBody = await reserveRes.json();
-    if (!reserveRes.ok) {
-      return res.status(reserveRes.status).json(reservedBody);
-    }
-
-    const item = reservedBody.flight ?? reservedBody.hotel;
-    const unitPrice =
-      itemType === "FLIGHT" ? item.priceInr : item.pricePerNightInr;
-
-    const booking = await prisma.booking.create({
-      data: {
-        userId: req.user.id,
-        itemType,
-        itemId,
-        quantity,
-        totalPriceInr: unitPrice * quantity,
-      },
-    });
-
-    res.status(201).json({ booking });
+    const { status, ...body } = await reserve(req.user.id, parsed.data);
+    return res.status(status).json(body);
   }),
 );
 
@@ -91,11 +84,13 @@ app.get(
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: {
         id: true,
+        tripId:true,tripLeg:true,travelerName:true,travelerEmail:true,
         itemType: true,
         itemId: true,
         quantity: true,
-        totalPriceInr: true,
+        totalPriceInr: true, checkIn: true, checkOut: true, unitPriceInr: true,
         status: true,
+        holdUntil: true, cancelReason: true, refunds: { select: { state:true, reference:true } },
         createdAt: true,
       },
     });
@@ -138,9 +133,20 @@ app.get(
       console.warn("Could not load booking item names:", err.message);
     }
 
+    const payments = await prisma.$queryRaw`
+      SELECT DISTINCT ON ("bookingId") "bookingId", status::text AS status
+      FROM payment.payments WHERE "userId" = ${req.user.id}
+      ORDER BY "bookingId", (status::text = 'SUCCEEDED') DESC, "createdAt" DESC
+    `.catch(err => {
+      console.warn("Payment history unavailable", err.message);
+      return null;
+    });
+    const statuses = new Map(payments?.map(p => [p.bookingId, p.status]));
     return res.json({
       bookings: bookings.map((booking) => ({
         ...booking,
+        paymentStatus: statuses.get(booking.id) ?? (payments ? "UNPAID" : "UNKNOWN"),
+        flight: names.schedules?.[booking.itemId] ?? null,
         itemName:
           (booking.itemType === "FLIGHT"
             ? names.flights[booking.itemId]
@@ -176,24 +182,42 @@ app.patch(
     const id = req.params.id;
 
     const booking = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM booking.bookings WHERE id=${id} FOR UPDATE`;
+      const prior = await tx.booking.findUnique({where:{id}});
+      if (prior?.status === "CANCELLED") {
+        await queueRefunds(tx,id);
+        return prior;
+      }
+      if (prior?.status === "PENDING" && prior.holdUntil && prior.holdUntil <= new Date()) {
+        return release(tx,prior,"EXPIRED");
+      }
       const changed = await tx.booking.updateMany({
         where: { id, status: "PENDING" },
-        data: { status: "CONFIRMED" },
+        data: { status: "CONFIRMED", holdUntil: null },
       });
       const current = await tx.booking.findUnique({ where: { id } });
 
       if (changed.count === 1) {
+        const hasSchedule = current.itemType === "FLIGHT" &&
+          (await tx.$queryRaw`SELECT to_regclass('search.flights') IS NOT NULL AS present`)[0].present;
+        const [flight] = hasSchedule ? await tx.$queryRaw`
+          SELECT "flightNumber", "departureTime", "arrivalTime", origin, destination
+          FROM search.flights WHERE id = ${current.itemId}
+        ` : [];
         await tx.outboxEvent.create({
           data: {
             eventType: "BookingConfirmed",
             bookingId: id,
             payload: {
               bookingId: id,
+              ...(current.tripId && {tripId:current.tripId,tripLeg:current.tripLeg}),
               userId: current.userId,
               itemType: current.itemType,
               itemId: current.itemId,
               quantity: current.quantity,
               totalPriceInr: current.totalPriceInr,
+              ...(flight && { flight: { ...flight, departureTime: flight.departureTime.toISOString(), arrivalTime: flight.arrivalTime.toISOString() } }),
+              ...(current.checkIn && { checkIn: current.checkIn.toISOString().slice(0,10), checkOut: current.checkOut.toISOString().slice(0,10) }),
             },
           },
         });

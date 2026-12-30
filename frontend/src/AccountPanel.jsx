@@ -75,7 +75,7 @@ export default function AccountPanel({ gatewayUrl, session, onSessionChange }) {
   }
 
   return (
-    <section className="mb-6 rounded-xl border border-ink/15 p-5">
+    <section className="surface login">
       <h2 className="mb-4 text-xl font-bold">{action}</h2>
 
       <form key={mode} onSubmit={handleSubmit}>
@@ -106,7 +106,7 @@ export default function AccountPanel({ gatewayUrl, session, onSessionChange }) {
 
           <button
             type="submit"
-            className="rounded-lg bg-ink px-5 py-2 font-semibold text-paper disabled:opacity-60"
+            className="primary"
           >
             {busy ? "Please wait…" : action}
           </button>
