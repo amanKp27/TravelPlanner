@@ -40,7 +40,9 @@ async function rebuild() {
   }
   const previous = await elastic("/_alias/" + inventoryAlias, { allowMissing: true });
   await write("/_aliases", "POST", { actions: [
-    { remove: { index: prefix + "*", alias: inventoryAlias, must_exist: false } },
+    ...Object.keys(previous || {}).filter(name=>name.startsWith(prefix)).map(name=>({
+      remove: { index: name, alias: inventoryAlias, must_exist: false }
+    })),
     { add: { index, alias: inventoryAlias } },
   ] });
   for (const old of Object.keys(previous || {})) {

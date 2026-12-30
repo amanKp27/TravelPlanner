@@ -7,8 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - name: Install locked dependencies
@@ -27,8 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: |
@@ -44,6 +44,8 @@ jobs:
           curl -fsS http://127.0.0.1:8080/ | grep -q 'id="root"'
           node --test tests/search-smoke.mjs tests/stack-smoke.mjs
       - if: failure()
-        run: npm run stack -- status
+        run: |
+          npm run stack -- status
+          docker compose --env-file .runtime/stack.env logs --tail 35 search booking payment assistant worker gateway
       - if: always()
         run: docker compose --env-file .runtime/stack.env down --volumes
