@@ -4,7 +4,13 @@ import { elastic, inventoryAlias } from "../src/inventoryIndex.js";
 
 const prefix = inventoryAlias + "-build-";
 const index = prefix + randomUUID();
-const write = (path, method, body, options) => elastic(path, { method, body, timeout: 30000, ...options });
+async function write(path, method, body, options) {
+  try {
+    return await elastic(path, { method, body, timeout: 65000, ...options });
+  } catch (cause) {
+    throw new Error(`Inventory indexing failed at ${method} ${path}`, { cause });
+  }
+}
 
 async function rebuild() {
   const [flights, hotels] = await prisma.$transaction([
@@ -38,7 +44,7 @@ async function rebuild() {
     await write("/" + index, "DELETE");
     throw err;
   }
-  const previous = await elastic("/_alias/" + inventoryAlias, { allowMissing: true });
+  const previous = await elastic("/_alias/" + inventoryAlias, { allowMissing: true, timeout: 30000 });
   await write("/_aliases", "POST", { actions: [
     ...Object.keys(previous || {}).filter(name=>name.startsWith(prefix)).map(name=>({
       remove: { index: name, alias: inventoryAlias, must_exist: false }
