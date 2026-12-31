@@ -17,10 +17,16 @@ const plan={id:"trip",revision:"v1",title:"Mumbai → Goa · 2030-01-01",
   messages:[{author:"Planner",text:"Your Goa itinerary"}],presentation:{view:"Stays"},
   research:{checkedAt:"2029-12-15",hotels:[hotel,other],outbound:[flight],inbound:[],places:[],weather:[{date:"2030-01-01",low:23,high:29,rain:20}]}};
 const requests=[];
+let wikiAvailable=true;
+await page.route("https://en.wikipedia.org/w/api.php**",route=>route.fulfill({
+  status:wikiAvailable?200:503,headers:{"access-control-allow-origin":"*"},
+  json:{query:{geosearch:[{pageid:123,title:"Goa Fort",lat:15.5,lon:73.8}]}}
+}));
 await page.route("http://localhost:4000/**",route=>{
   const req=route.request(),path=new URL(req.url()).pathname;
   const send=json=>route.fulfill({json,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"}});
   if(req.method()==="OPTIONS")return send({});
+  if(path==="/search/location")return send({city:"Goa, IN",coordinates:[73.8,15.5]});
   if(path==="/search/supplier")return send({mode:"serpapi",offers:[flight]});
   if(path==="/assistant/tools")return send({entries:[{kind:"ticket",id:"a",name:"Test flight",date:"2030-01-01",trip:"Goa"}],shares:[]});
   if(path==="/assistant/plans" && req.method()==="POST"){
@@ -122,6 +128,13 @@ try{
     await page.locator(".mira-board .picks").first().getByText(tab,{exact:true}).click();
     await fits(tab);await checkDark();
   }
+  const map=page.locator(".mira-board .explore");
+  await map.getByRole("button",{name:"Goa Fort"}).click();
+  await map.locator(".leaflet-popup").waitFor();
+  wikiAvailable=false;
+  for(const tab of ["Days","Map"])await page.locator(".mira-board .picks").first().getByText(tab,{exact:true}).click();
+  await map.getByRole("button",{name:"Goa, IN"}).waitFor();
+  await map.locator(".leaflet-container").waitFor();
   await page.locator('nav a[href="#trips"]').click();
   await page.getByText("Preview",{exact:true}).click();
   await page.locator(".plan-preview").waitFor();
