@@ -1,6 +1,8 @@
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {createHmac} from "node:crypto";
+import {createRequire} from "node:module";
+import {schemas,historyQuery,pendingSchemas} from "../services/shared/migrationStatus.mjs";
 
 const env=process.env;
 const port=env.PORT || "10000";
@@ -9,7 +11,21 @@ if(!env.COMPACT_STACK || !env.DATABASE_URL || !env.JWT_SECRET || env.JWT_SECRET.
 const database=new URL(env.DATABASE_URL);
 if(database.hostname.includes("-pooler."))throw Error("Use Neon's direct connection for schema migrations.");
 if(database.hostname.endsWith(".neon.tech"))database.searchParams.set("sslmode","verify-full");
-const schemas=["auth","search","booking","payment"];
+// Avoid starting four separate Prisma CLIs every time Render wakes the app.
+async function migrationsNeeded() {
+  const {Client}=createRequire(new URL("../services/ai-assistant-service/package.json",import.meta.url))("pg");
+  const client=new Client({connectionString:database.href,connectionTimeoutMillis:10000,query_timeout:5000});
+  try {
+    await client.connect();
+    const {rows}=await client.query(historyQuery);
+    return pendingSchemas(rows);
+  } catch {
+    console.info("Migration history unavailable. Running Prisma for all services.");
+    return schemas;
+  } finally {
+    await client.end().catch(()=>{});
+  }
+}
 function urlFor(schema){
   const url=new URL(database);
   url.searchParams.set("schema",schema);
@@ -21,7 +37,9 @@ function run(service,args) {
     env:{...env,DATABASE_URL:urlFor(service),PRISMA_HIDE_UPDATE_MESSAGE:"true"}});
   if(result.status!==0) throw Error("Database preparation failed for "+service);
 }
-for(const service of schemas)run(service,["node_modules/prisma/build/index.js","migrate","deploy"]);
+const pending=await migrationsNeeded();
+if(!pending.length)console.info("All service migrations verified. Skipping Prisma CLI startup.");
+for(const service of pending)run(service,["node_modules/prisma/build/index.js","migrate","deploy"]);
 run("search",["prisma/seed.js"]);
 
 env.INTERNAL_HOST="127.0.0.1";

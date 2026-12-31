@@ -51,6 +51,7 @@ jobs:
           node --test tests/render-smoke.mjs tests/search-smoke.mjs
           docker restart preview-app
           ready
+          docker logs preview-app 2>&1 | grep -F 'All service migrations verified.'
           docker exec preview-db psql -U postgres -c "SELECT count(*) FROM assistant.preferences" -At | grep -qx 1
           node --test tests/render-smoke.mjs
   containers:

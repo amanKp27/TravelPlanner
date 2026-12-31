@@ -2,6 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {monitor} from "../services/shared/monitor.mjs";
+import {schemas,pendingSchemas} from "../services/shared/migrationStatus.mjs";
+import {createHash} from "node:crypto";
+import {readdirSync,readFileSync} from "node:fs";
+
+test("Render skips only fully applied, matching migration histories",()=>{
+  const rows=schemas.flatMap(service=>{
+    const dir=new URL(`../services/${service}-service/prisma/migrations/`,import.meta.url);
+    return readdirSync(dir).filter(name=>/^\d/.test(name)).map(name=>({
+      service,migration_name:name,finished_at:new Date(),
+      checksum:createHash("sha256").update(readFileSync(new URL(name+"/migration.sql",dir))).digest("hex")
+    }));
+  });
+  assert.deepEqual(pendingSchemas([]),schemas);
+  assert.deepEqual(pendingSchemas(rows),[]);
+  const [first,...others]=rows;
+  assert.deepEqual(pendingSchemas(others),[first.service]);
+  for(const change of [{finished_at:null},{checksum:"changed"},{migration_name:"other"}]){
+    assert.deepEqual(pendingSchemas([{...first,...change},...others]),[first.service]);
+  }
+});
 
 test("telemetry requires service credentials and omits user data",async t=>{
   const express=createRequire(new URL("../services/gateway/package.json",import.meta.url))("express");
