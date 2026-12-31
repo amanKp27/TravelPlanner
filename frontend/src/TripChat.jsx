@@ -16,11 +16,32 @@ export default function TripChat(props) {
   return <DemoPlanner {...props} initialPrompt={initialPrompt}/>;
 }
 
+function DemoDates({nights, send, busy}) {
+  const [arrival, setArrival] = useState("");
+  const [departure, setDeparture] = useState("");
+  function plusDays(date, days) {
+    return new Date(Date.parse(date) + days * 86400000).toISOString().slice(0,10);
+  }
+  return <form className="brief" onSubmit={event => {
+    event.preventDefault();
+    send("Arrival " + arrival + ", return " + departure + ". Plan my original trip for these dates.");
+  }}>
+    <label>Arrival<input type="date" required min={dateAfter(0)} value={arrival} onChange={event => {
+      const value = event.target.value;
+      setArrival(value);
+      setDeparture(value && nights ? plusDays(value, nights) : "");
+    }}/></label>
+    <label>Return<input type="date" required min={arrival ? plusDays(arrival, 1) : dateAfter(1)}
+      value={departure} onChange={event => setDeparture(event.target.value)}/></label>
+    <button className="primary" disabled={busy}>Use these dates</button>
+  </form>;
+}
+
 function DemoPlanner(props) {
   const [finding,setFinding]=useState(false);
   const [issue,setIssue]=useState("");
   const [prepared,setPrepared]=useState(null);
-  async function options(trip) {
+  async function options(trip, fallback = false) {
     setFinding(true);setIssue("");
     try {
       const response=await fetch(new URL("/assistant/options",props.gatewayUrl),{
@@ -29,6 +50,7 @@ function DemoPlanner(props) {
       });
       const plan=await response.json();
       if(!response.ok) throw new Error(plan.error);
+      if (fallback) plan.reply = "AI itinerary unavailable. These are demo prices for your route and dates only. Your budget and preferences haven’t been applied. " + plan.reply;
       const snapshot={plan,userId:props.userId,messages:[{author:"Planner",text:plan.reply}]};
       setPrepared(snapshot);
     } catch(err){setIssue(err.message);}
@@ -75,7 +97,7 @@ function SandboxPlanner({ initialPrompt,user,initial,options,finding,clear,gatew
     setError("");
   }
 
-  async function send(request) {
+  async function send(request, trip) {
     const message = request.trim();
     if (!message || busy) return;
 
@@ -95,6 +117,10 @@ function SandboxPlanner({ initialPrompt,user,initial,options,finding,clear,gatew
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (!chatId && trip && [502,503,504].includes(response.status)) {
+          await options(trip, true);
+          return;
+        }
         throw new Error(data.error || `Chat request failed (${response.status}).`);
       }
 
@@ -138,6 +164,7 @@ function SandboxPlanner({ initialPrompt,user,initial,options,finding,clear,gatew
         ))}
       </div>
 
+      {plan?.needsDates && <DemoDates key={plan.revision} nights={plan.nights} send={send} busy={busy}/>}
       {selection?.hotelId && <button disabled={busy} className="example" onClick={() => setDraft("Keep the flights and dates. Choose a cheaper hotel and update the total.")}>Choose a cheaper hotel →</button>}
       {inventory && (
         <details className="mt-4 rounded-lg border border-ink/15 p-3">

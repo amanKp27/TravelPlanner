@@ -38,7 +38,7 @@ export function TripBrief({ gatewayUrl, submit, busy, live = false, options }) {
     if (options && event.nativeEvent.submitter?.value==="options") {
       return options({from:data.origin,to:data.place,checkIn:data.start,checkOut:data.end,railOnly:data.mode==="Train only"});
     }
-    if (!live) return submit(message);
+    if (!live) return submit(message, {from:data.origin,to:data.place,checkIn:data.start,checkOut:data.end,railOnly:data.mode==="Train only"});
     submit(message, { trip: {
       from: data.origin, to: data.place, checkIn: data.start, checkOut: data.end,
       mode: data.mode === "Fly" ? "fly" : data.mode === "Train only" ? "train" : "compare",

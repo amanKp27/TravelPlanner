@@ -5,6 +5,7 @@ import { registerLive } from "./live.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireAuth } from "./requireAuth.js";
+import { clarifyDates, demoTurn, failureKind } from "./demoTurn.js";
 import { runTurn,configured } from "./planner.js";
 import { parseGuide, makeProposal } from "./guide.js";
 import { latestBookingOptions, selectTrip } from "./bookingOptions.js";
@@ -56,26 +57,30 @@ app.post("/assistant/chat", requireAuth, async (req, res) => {
   chats.set(id, chat);
 
   try {
-    const turn = await runTurn(chat.history, message,id);
-    chat.history = turn.messages;
-    chat.turns++;
+    const turn = (!chatId && clarifyDates(message)) || await demoTurn(signal => runTurn(chat.history, message, id, signal), AbortSignal.timeout(105000));
     let inventory = latestBookingOptions(turn.messages);
-    if (/\b(train only|rail only|no flights|only (by )?train)\b/i.test(message)) chat.railOnly = true;
-    else if (/\b(fly|by plane|include flights|compare flights)\b/i.test(message)) chat.railOnly = false;
-    if (inventory && chat.railOnly) inventory = { ...inventory, outbound: [], inbound: [] };
-    chat.selection = selectTrip(inventory, chat.selection, turn, message);
+    let railOnly = chat.railOnly;
+    if (/\b(train only|rail only|no flights|only (by )?train)\b/i.test(message)) railOnly = true;
+    else if (/\b(fly|by plane|include flights|compare flights)\b/i.test(message)) railOnly = false;
+    if (inventory && railOnly) inventory = { ...inventory, outbound: [], inbound: [] };
+    const selection = selectTrip(inventory, chat.selection, turn, message);
     const guide = parseGuide(turn.reply, inventory);
-    chat.guide = guide;
-    chat.inventory = inventory;
-    chat.revision = randomUUID();
-    chat.checkout = null;
-    chat.proposal = makeProposal(inventory, chat.selection);
+    if (turn.needsDates) Object.assign(guide, {needsDates:true, nights:turn.nights});
+    const proposal = makeProposal(inventory, selection);
+    // Commit a revision only after every step succeeds.
+    Object.assign(chat, { history:turn.messages, turns:chat.turns+1, railOnly, selection,
+      guide, inventory, revision:randomUUID(), checkout:null, proposal });
     return res.json({ chatId: id, revision: chat.revision, ...guide, inventory, selection: chat.selection, proposal: chat.proposal });
-  } catch {
+  } catch (error) {
     if (!chatId) chats.delete(id);
-    return res.status(502).json({
-      error: "The planner could not finish this reply. Try again.",
-    });
+    const kind = failureKind(error);
+    console.warn(JSON.stringify({event:"demo_planner_failure",kind,followUp:!!chatId}));
+    const reason = kind === "limit" ? "The AI request limit was reached." :
+      kind === "timeout" ? "The itinerary took too long to generate." :
+      "Mira couldn't generate an itinerary.";
+    return res.status(503).json({error:reason + (chatId
+      ? " Your previous trip is unchanged. Try the revision again."
+      : " Try again or use Find demo reservations for prices without AI.")});
   } finally {
     chat.busy = false;
     chat.lastUsed = Date.now();

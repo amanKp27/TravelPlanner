@@ -111,7 +111,7 @@ flights and hotel unless the traveler asks to change them.
 `,
 });
 
-export async function runTurn(history, message, chatId) {
+export async function runTurn(history, message, chatId, signal = AbortSignal.timeout(120000)) {
   if(!configured) throw new Error("Configure GOOGLE_API_KEY and GEMINI_MODEL.");
   const result = await planner.invoke(
     {messages : [...history, {role:"user",content:message}]},
@@ -120,11 +120,11 @@ export async function runTurn(history, message, chatId) {
         tags : ["trip-planning"],
         metadata : chatId ? {thread_id : chatId} : {},
         recursionLimit : 8,
-        signal : AbortSignal.timeout(120000),
+        signal,
     },
   );
 
-  const content = result.messages.at(-1).content;
+  const content = result.messages.at(-1)?.content ?? "";
   const reply = typeof content === "string"
     ? content
     : content
