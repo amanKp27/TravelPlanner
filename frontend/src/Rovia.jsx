@@ -3,6 +3,7 @@ import {useContext,useEffect,useRef,useState} from "react";
 import {ArrowRight,ArrowUpRight,Bell,ChevronLeft,ChevronRight,MessageCircle,Moon,Pause,Play,Sun,UserRound,X} from "lucide-react";
 import {Tools} from "./toolsContext";
 import {Save} from "./TripTools";
+import {MusicButton,DestinationMusic} from "./Soundtrack";
 import {Discovery} from "./Discovery";
 import {dateAfter,money} from "./travel";
 
@@ -21,6 +22,7 @@ export function HeaderTools({session,signIn,page}){
   },[]);
   useEffect(()=>setMenu(""),[page]);
   return <div className="head-tools" ref={box}>
+    <MusicButton/>
     <button className="icon-btn" aria-label={dark?"Use light theme":"Use dark theme"} onClick={()=>{
       const theme=dark?"light":"dark";document.documentElement.dataset.theme=theme;
       localStorage.setItem("rovia.theme",theme);setDark(!dark);
@@ -94,6 +96,7 @@ export function Hero({startPlan,active}){
     return ()=>clearTimeout(timer);
   },[i,rotate]);
   return <section className="hero" data-scene={slides[i][0]} aria-label="Featured destinations" aria-roledescription="carousel">
+    <DestinationMusic active={active} id={slides[i][0]} label={slides[i][1]}/>
     {slides.map(([id],index)=><div className="scene" key={id} data-scene={id} data-active={index===i} aria-hidden="true">
       <img alt="" fetchPriority={index===0?"high":"low"} src={"/destinations/"+id+"-wide.webp"}/>
     </div>)}

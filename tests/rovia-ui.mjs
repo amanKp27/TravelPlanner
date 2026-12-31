@@ -45,6 +45,17 @@ async function fits(label){
 }
 try{
   await page.emulateMedia({reducedMotion:"reduce"});
+  const musicRequests=[];
+  page.on("request",request=>{if(request.url().includes("/music/"))musicRequests.push(request.url().split("/").pop());});
+  await page.addInitScript(()=>{
+    window.tracks=new Set();
+    const start=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(...args){
+      start.apply(this,args);
+      window.tracks.add(this);
+      this.onended=()=>window.tracks.delete(this);
+    };
+  });
   await page.clock.install();
   await page.goto(base);
   await page.locator(".mast").waitFor();
@@ -53,13 +64,19 @@ try{
     await fits("Search at "+width);
   }
   await page.setViewportSize({width:390,height:844});
+  assert.deepEqual(musicRequests,[]);
+  await page.getByLabel(/Play music.*Positano/).click();
+  await page.waitForFunction(()=>window.tracks.size===1);
   const colors=new Set();
   for(let i=0;i<3;i++){
     await page.locator(".scene[data-active=true] img").evaluate(img=>img.decode());
     assert.ok(await page.locator(".scene[data-active=true] img").evaluate(img=>img.naturalWidth>=2400));
     colors.add(await page.locator(".hero h1 em").evaluate(el=>getComputedStyle(el).color));
     await page.getByLabel("Next scene").click();
+    await page.waitForFunction(()=>window.tracks.size>=2);
+    await page.waitForFunction(()=>window.tracks.size===1);
   }
+  assert.deepEqual(musicRequests,["amalfi.mp3","kyoto.mp3","alps.mp3"]);
   assert.equal(colors.size,3);
   await page.getByLabel("Play slideshow").click();
   for(const expected of ["kyoto","alps","amalfi"]){
@@ -79,6 +96,10 @@ try{
   }
   await checkDark();
   await page.locator('a[href="#explore"]').first().click();
+  await page.waitForFunction(()=>window.tracks.size===1);
+  assert.ok(await page.evaluate(()=>[...window.tracks][0].context.state==="running"));
+  await page.getByLabel(/Turn off music.*Positano/).click();
+  await page.waitForFunction(()=>window.tracks.size===0);
   const firstCity=page.locator(".explore-grid article").first();
   await firstCity.waitFor();
   const motion=()=>firstCity.evaluate(el=>[getComputedStyle(el).animationName,getComputedStyle(el.querySelector("img")).transitionDuration]);
