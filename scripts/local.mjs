@@ -35,7 +35,7 @@ async function status(name, port) {
     const response = await fetch("http://" + host + ":" + port + (web ? "/" : "/health"), {
       signal: AbortSignal.timeout(2000), redirect:"error"
     });
-    if (web) return response.ok && (await response.text()).includes("TravelPlanner") ? "ready" : "port in use";
+    if (web) return response.ok && (await response.text()).includes("Rovia") ? "ready" : "port in use";
     const data = await response.json();
     if (data.service !== name) return "port in use";
     return response.ok && data.status === "ok" ? "ready" : "waiting";
@@ -92,7 +92,7 @@ const dependenciesReady = await Promise.all(Object.entries(dependencies).map(asy
 }));
 const results = await Promise.all(apps.map(ensure));
 if (!stopping) {
-  if ([...dependenciesReady,...results].every(Boolean)) console.log("TravelPlanner is ready at http://localhost:5173");
+  if ([...dependenciesReady,...results].every(Boolean)) console.log("Rovia is ready at http://localhost:5173");
   else { console.error("Check the services reported above. Run node scripts/local.mjs --check to retry."); process.exitCode = 1; }
   if (children.size) console.log("Operations: http://127.0.0.1:4010 · Ctrl+C stops only the services started here.");
 }

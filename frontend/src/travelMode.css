@@ -6,13 +6,13 @@
   display:flex; align-items:center; justify-content:center; gap:5px; white-space:nowrap;
   padding:8px 13px; border-radius:99px; color:#67594e; font-size:14px; font-weight:600;
 }
-.travel-mode button[aria-pressed=true] {background:#235e53;color:white}
-.travel-mode button:last-child[aria-pressed=true] {background:#964126}
-.travel-mode button:hover:not([aria-pressed=true]) {background:#efe2d6}
+.travel-mode button[aria-pressed=true] {background:var(--action);color:var(--accent-ink)}
+.travel-mode button:last-child[aria-pressed=true] {background:var(--pine);color:var(--card)}
+.travel-mode button:hover:not([aria-pressed=true]) {background:var(--card)}
 .demo-strip {text-align:center; font-size:14px; padding:8px 16px;color:#783a20;background:#fbe8da}
 .live-trips {display:grid; gap:16px; justify-items:start; margin-block:20px}
 .saved-plan {display:flex; align-items:center; justify-content:space-between; text-align:left;
-  gap:12px; border-top:1px solid #eadbc8; padding:16px 0; width:100%; font-weight:600; color:#235e53}
+  gap:12px; border-top:1px solid #eadbc8; padding:16px 0; width:100%; font-weight:600; color:var(--pine)}
 .saved-plan:hover {text-decoration:underline}
 @media(max-width:1080px) {
   .mast .mast-inner {flex-wrap:wrap;gap:10px}

@@ -16,14 +16,14 @@ body {color:var(--ink)}
 .mast nav a[aria-current] {color:var(--clay);box-shadow:0 2px var(--clay)}
 .account-link,.primary,.modes button[aria-pressed=true] {background:var(--clay);color:white;border:0}
 .account-link {font-size:15px;padding:11px 21px}
-:is(.account-link,.primary):enabled:hover {background:#87361e}
-.secondary:hover,.example:hover {background:#fff0e1}
+:is(.account-link,.primary):enabled:hover {background:var(--hover)}
+.secondary:hover,.example:hover {background:var(--soft)}
 button,a {transition:color .18s,background-color .18s,box-shadow .18s}
 .hero {background:linear-gradient(90deg,#fff3dc90,transparent 58%),url('/lake.png') center 52%/cover;height:clamp(340px,32vw,540px)}
 .hero-inner {padding-block:clamp(78px,7.6vw,135px) 0}
 .hero h1 {font-size:clamp(56px,6vw,92px);font-weight:440;letter-spacing:-.055em}
 .hero p {color:#513f31;font-size:clamp(16px,1.4vw,21px)}
-.search-box {background:#fffefb;border:0;padding:0 30px 30px;margin-top:clamp(-98px,-6vw,-70px);box-shadow:0 8px 32px #67432214,0 1px 4px #67432210}
+.search-box {background:var(--card);border:0;padding:0 30px 30px;margin-top:clamp(-98px,-6vw,-70px);box-shadow:0 8px 32px #67432214,0 1px 4px #67432210}
 .search-box .modes {gap:32px;border-bottom:1px solid var(--rule);margin-bottom:24px}
 .search-box .modes button {padding:21px 0 18px;border-radius:0;color:var(--muted);background:transparent}
 .search-box .modes button[aria-pressed=true] {color:var(--clay);box-shadow:0 2px var(--clay)}
@@ -43,12 +43,12 @@ button,a {transition:color .18s,background-color .18s,box-shadow .18s}
 .destinations > div > button {border-radius:18px;position:relative;isolation:isolate;aspect-ratio:1.19;overflow:hidden;color:white;display:flex;align-items:end;justify-content:space-between;text-align:left;padding:20px;background:linear-gradient(transparent 28%,#1f1308c9)}
 .destinations > div > button img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .4s}
 .destinations > div > button:before {content:"";position:absolute;inset:0;background:inherit;z-index:-1}
-.destinations > div > button:hover img {transform:scale(1.05)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.destinations > div > button:hover img {transform:scale(1.05)}}
 .destinations button > span {font:450 29px var(--display);letter-spacing:-.03em}
 .destinations button small {display:block;font:500 14px var(--font-sans);letter-spacing:0}
 .destinations > div > button svg {border:1px solid #ffffff9e;border-radius:50%;padding:7px;width:35px;height:35px}
 .offer p,.intro,.surface p,.sight-strip p,.brief small {color:var(--muted)}
-.offer,.surface {background:#fffefb;box-shadow:0 4px 18px #60380d06}
+.offer,.surface {background:var(--card);box-shadow:0 4px 18px #60380d06}
 .page .surface,.page .trip-tools {margin-block:18px}
 .page .modes {flex-wrap:wrap;margin:0}
 .breakdown div:last-child {font-size:19px}
@@ -101,7 +101,7 @@ button,a {transition:color .18s,background-color .18s,box-shadow .18s}
 progress {width:100%;height:12px;accent-color:var(--clay)}
 .compare {font-size:14px;display:flex;align-items:center;gap:7px;cursor:pointer;accent-color:var(--clay)}
 .comparison {grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));align-items:start}
-.hotel-details {width:min(730px,94%);margin:auto;border-radius:20px;color:var(--ink);padding:26px;background:#fffdf8;text-align:left;max-height:88dvh}
+.hotel-details {width:min(730px,94%);margin:auto;border-radius:20px;color:var(--ink);padding:26px;background:var(--card);text-align:left;max-height:88dvh}
 .hotel-details::backdrop {background:#26180fb3}
 .hotel-details .primary {display:inline-block}
 .gallery {display:flex;gap:12px;overflow:auto;scroll-snap-type:x mandatory;margin-block:16px}
@@ -149,19 +149,19 @@ progress {width:100%;height:12px;accent-color:var(--clay)}
 .trip-nav a {font-weight:600;padding:12px 0}
 .trip-nav a[aria-current] {color:var(--clay);box-shadow:0 2px var(--clay)}
 .sharing summary {cursor:pointer;font-weight:600;color:var(--clay)}
-.sharing input,.surface .trip-tools select {border:1px solid var(--rule);border-radius:10px;padding:10px;background:white;max-width:100%}
+.sharing input,.surface .trip-tools select {border:1px solid var(--rule);border-radius:10px;padding:10px;background:var(--field);max-width:100%}
 .sharing input {width:100%;margin-top:15px}
 .cancel-box {max-width:440px;margin-block:10px}
 .cancel-box button {margin-right:10px}
 .hold {font-weight:650;font-variant-numeric:tabular-nums}
 .metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-block:20px}
-.metrics div {border-radius:14px;padding:18px;background:#f8efe5}
+.metrics div {border-radius:14px;padding:18px;background:var(--soft)}
 .metrics strong,.spent {display:block;font:500 28px var(--display);color:var(--clay);margin-top:5px}
 .chart-row {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;margin:12px 0}
 @media(max-width:610px){.trip-nav {gap:12px;font-size:14px}.chart-row {font-size:13px}.destinations .save-item svg {display:block;width:16px;height:16px;padding:0;border:0}}
 
 
-.planner-layout .reservation-panel {background:#fffefa;border:1px solid var(--rule);padding:0;container-type:inline-size}
+.planner-layout .reservation-panel {background:var(--card);border:1px solid var(--rule);padding:0;container-type:inline-size}
 .reservation-cover {padding:23px 24px 20px;border-radius:17px 17px 0 0;border-bottom:1px solid var(--rule);
   background:linear-gradient(90deg,#fff2dd 8%,#fff2ddf2 48%,#fff2ddbf 74%,#fff2dd22),url('/lake.png') right center/cover}
 .reservation-cover > span {color:#91412b;font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:750}
@@ -178,8 +178,8 @@ progress {width:100%;height:12px;accent-color:var(--clay)}
 .approval-heading span {font-size:14px;color:var(--clay);font-variant-numeric:tabular-nums}
 .approval-heading button {font-size:13px;padding:5px 0}
 .reservation-list {display:grid;gap:8px}
-.reservation-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:white;border:1px solid var(--rule);border-radius:12px;padding:12px 14px;gap:8px}
-.reservation-row[data-selected=true] {background:#fff5ea;border-color:#c97859}
+.reservation-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:var(--field);border:1px solid var(--rule);border-radius:12px;padding:12px 14px;gap:8px}
+.reservation-row[data-selected=true] {background:var(--soft);border-color:#c97859}
 .reservation-row label {display:flex;align-items:center;gap:12px;cursor:pointer;min-width:0}
 .reservation-row input {width:17px;height:17px;accent-color:var(--clay);flex:none}
 .reservation-row [role=alert] {grid-column:1/-1;margin:0}
@@ -191,7 +191,7 @@ progress {width:100%;height:12px;accent-color:var(--clay)}
 .selection-total {font-size:14px;font-weight:550;padding:1px 0 16px;border-bottom:1px solid var(--rule);margin-bottom:3px}
 .selection-total strong {font-size:21px;font-weight:650;font-variant-numeric:tabular-nums}
 .approval .contact {display:grid;gap:5px;min-width:0;font-size:13px;font-weight:600}
-.contact :is(input,select) {min-width:0;width:100%;background:white;border:1px solid #decebf;border-radius:10px;padding:10px 12px;font-weight:400;font-size:15px}
+.contact :is(input,select) {min-width:0;width:100%;background:var(--field);border:1px solid #decebf;border-radius:10px;padding:10px 12px;font-weight:400;font-size:15px}
 .approval .primary {justify-content:center;gap:10px;font-size:15px;padding:13px 10px}
 .approval .primary:disabled {background:#eee5dc;color:#786457;opacity:1}
 .agent-box a,.reservation-body .agent-note {margin-bottom:14px}
@@ -207,7 +207,7 @@ progress {width:100%;height:12px;accent-color:var(--clay)}
 @media screen {.print-itinerary {display:none}}
 .agent-intro .primary {margin-top:16px}
 .agent-steps {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,196px),1fr));gap:12px;margin:18px 0}
-.agent-steps > div {display:grid;grid-template-columns:auto 1fr;gap:6px 12px;background:#f8eee3;padding:18px;border-radius:14px}
+.agent-steps > div {display:grid;grid-template-columns:auto 1fr;gap:6px 12px;background:var(--soft);padding:18px;border-radius:14px}
 .agent-steps svg {color:var(--clay);grid-row:span 3}
 .agent-steps span {font-size:14px}
 .agent-steps [data-status=CONFIRMED] {background:#e7f0df}

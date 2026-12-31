@@ -7,7 +7,7 @@ function sameQuery(a,b) {
   return [...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>String(a[k]??"")===String(b[k]??""));
 }
 
-export function TripTools({children,gatewayUrl,token,signIn,page,demo}) {
+export function TripTools({children,user,gatewayUrl,token,signIn,page,demo}) {
   const [data,setData]=useState({entries:[],shares:[]});
   const [admin,setAdmin]=useState(false);
   const [error,setError]=useState("");
@@ -61,7 +61,7 @@ export function TripTools({children,gatewayUrl,token,signIn,page,demo}) {
     return ()=>clearTimeout(timer);
   },[data,request,token,demo]);
   const drops=entries.filter(e=>e.kind==="watch" && e.latest<e.amount);
-  return <Tools.Provider value={{demo,entries,shares:data.shares,admin,mutate,request,error,load,token,signIn,observe}}>
+  return <Tools.Provider value={{userId:user?.id,demo,entries,shares:data.shares,admin,mutate,request,error,load,token,signIn,observe}}>
     {children}
     {drops.length>0 && page!=="alerts" && <a className="drop-alert" role="status" href="#alerts"><Bell size={17}/>{drops.length} lower {drops.length===1?"price":"prices"} · View alerts</a>}
   </Tools.Provider>;
@@ -178,6 +178,7 @@ export function Journal({page,openDestination}) {
       <div className="trip-tools"><h2>Personal expenses</h2><select aria-label="Filter trip" value={trip} onChange={e=>setTrip(e.target.value)}>
         <option value="">All trips</option>{trips.map(t=><option key={t}>{t}</option>)}</select></div>
       <strong className="spent">{money(sum(rows))} spent</strong>
+      {sum(rows)>0 && <div className="expense-track" aria-label="Expense proportions">{categories.map(c=><span key={c} title={c} style={{width:100*sum(rows.filter(e=>e.category===c))/sum(rows)+"%"}}/>)}</div>}
       <div className="travel-links">{categories.map(c=><span key={c}>{c} · {money(sum(rows.filter(r=>r.category===c)))}</span>)}</div>
       <form className="brief" onSubmit={submit} key={trip}>
         <label>Trip name<input required name="trip" list="expense-trips" defaultValue={trip} maxLength={120} placeholder="Goa weekend"/></label>

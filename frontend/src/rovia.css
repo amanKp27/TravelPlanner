@@ -1,0 +1,498 @@
+:root {
+  color-scheme:light;
+  --paper:#fcf8f2;--card:#fffdf9;--soft:#f8eee3;--rule:#eadccc;
+  --ink:#392920;--muted:#746154;--pine:#543829;--clay:#9d4528;
+  --action:#ac4b2a;--hover:#91391e;--accent-ink:#fffaf5;
+  --field:#fff;--wash:#fce4cf;--shadow:#76432310;
+  --display:"Fraunces Variable",Georgia,serif;
+}
+body {min-height:100dvh}
+html:root,body {background:var(--paper);color:var(--ink)}
+html {scroll-padding-top:20px}
+main:focus {outline:0}
+.skip {position:fixed;top:-10rem;left:20px;padding:12px;background:var(--card);z-index:2000}
+.skip:focus {top:12px}
+button,a,summary,input,textarea,select {transition:background-color .18s,color .18s,box-shadow .18s}
+summary {cursor:pointer;font-weight:600}
+button:enabled:active {transform:translateY(1px)}
+:focus-visible {outline:3px solid #df8347;outline-offset:3px}
+.mast {background:var(--card);position:relative;z-index:20;border-bottom:1px solid var(--rule)}
+.mast .mast-inner,.hero-inner,.search-body,.page:not(.narrow) {max-width:1440px;padding-inline:clamp(20px,6.15vw,100px)}
+.mast .mast-inner {padding-block:15px;gap:24px}
+.mast .wordmark {font:600 39px/1 var(--display);letter-spacing:-2.6px;color:var(--pine)}
+.mast .wordmark em {font-weight:530;color:var(--pine)}
+.mast nav {gap:clamp(18px,2.4vw,42px);margin-right:auto;margin-left:3%}
+.mast nav a {padding:10px 0;font-weight:600;font-size:15px}
+.mast nav a svg {display:none}
+.mast nav a:hover {color:var(--clay)}
+.head-tools,.slide-controls,.icon-btn,.mira-input,.mira-input button,.mira-launch,.picks,.flight-line,.stat-grid,.plan-row,.filter-box summary {display:flex;align-items:center;gap:10px}
+.head-tools {position:relative}
+.icon-btn,.slide-controls button {width:38px;height:38px;justify-content:center;border-radius:50%;position:relative}
+.icon-btn:hover {background:var(--soft)}
+.icon-btn sup {position:absolute;right:-2px;top:0;background:var(--clay);color:white;padding:7px;border-radius:18px}
+.account-link {background:var(--action);color:var(--accent-ink);white-space:nowrap;padding:11px 20px}
+.mast .travel-mode {margin:0;background:var(--soft);border-color:var(--rule)}
+.travel-mode button {font-size:12px;padding:7px 11px}
+.popover {position:absolute;right:0;top:calc(100% + 12px);width:min(310px,90vw);display:grid;gap:14px;overflow-wrap:anywhere;box-shadow:0 16px 30px var(--shadow)}
+.popover a:hover {text-decoration:underline}
+.hero {position:relative;isolation:isolate;height:clamp(412px,34vw,532px);background:#30241c;color:white}
+.scene,.scene img,.scene::after {position:absolute;inset:0;width:100%;height:100%}
+.scene {opacity:0;z-index:-2;transition:opacity 0s .85s}
+.scene[data-active=true] {opacity:1;z-index:-1;transition:opacity .85s ease}
+.hero h1,.hero h1 em,.hero p {transition:color .85s ease}
+.scene img {object-fit:cover;object-position:50% 55%}
+:is(.hero,.scene)[data-scene=amalfi] {--title:#fff;--highlight:#ffd0a0;--shade:linear-gradient(90deg,#20140cce,#25191988 47%,transparent 83%)}
+:is(.hero,.scene)[data-scene=kyoto] {--title:#372018;--highlight:#87381e;--shade:linear-gradient(90deg,#ffeddfeb,#ffe8dbbd 45%,transparent 78%)}
+:is(.hero,.scene)[data-scene=alps] {--title:#fafcff;--highlight:#bbdfff;--shade:linear-gradient(90deg,#111834de,#17274391 45%,transparent 85%)}
+.scene::after {content:"";background:var(--shade)}
+.hero-inner {position:relative;height:100%;display:flex;align-items:start;justify-content:center;flex-direction:column;padding-block:0 72px}
+.hero h1 {font-size:clamp(60px,6.4vw,100px);line-height:1.08;color:var(--title);font-weight:430;letter-spacing:-.055em}
+.hero h1 em {font-weight:400;color:var(--highlight)}
+.hero p {color:var(--title);font-weight:500;font-size:clamp(16px,1.4vw,21px);margin:12px 0 25px;max-width:none}
+.mira-input {background:var(--card);color:var(--pine);padding:6px 6px 6px 18px;border-radius:40px;width:min(530px,100%);box-shadow:0 5px 28px var(--shadow)}
+.mira-input input {flex:1;min-width:0;background:transparent;border:none;font-size:15px;padding:6px 0;color:var(--ink)}
+.mira-input input::placeholder {color:var(--muted)}
+.mira-input button,.mira-launch {border-radius:32px;background:var(--action);color:var(--accent-ink);padding:13px 19px;font-size:14px;font-weight:600;white-space:nowrap}
+.slide-controls {background:#23170dbd;padding:5px 6px 5px 16px;border-radius:40px;position:absolute;bottom:119px;right:6.15%;font-size:14px;font-weight:550;text-shadow:0 1px 6px #1e1d30}
+.slide-controls button {display:grid;place-items:center;background:#30201b63;border:1px solid #fff9}
+.slide-controls button:hover {background:#30241c}
+.search-box,.surface,.offer,.stat-grid>* {background:var(--card);border-color:var(--rule)}
+.search-box {margin-top:-86px;border-radius:23px;padding:0 28px 26px;box-shadow:0 12px 42px var(--shadow),0 2px 5px var(--shadow)}
+.search-box .modes {margin-bottom:20px}
+.search-box .modes button {padding:19px 0 17px;font-weight:650}
+.search-box .search-fields label {background:var(--paper);padding:11px 13px;border-radius:13px}
+.search-box .inventory small {font-size:13px}
+.search-fields label svg {left:13px;top:12px}
+.search-fields label:focus-within {box-shadow:0 0 0 2px var(--pine)}
+.search-fields :is(input,select):focus {outline:0}
+.search-box .search-fields .primary,.primary {background:var(--action);color:var(--accent-ink)}
+.searching {padding-top:24px}
+.searching .search-box {margin:0}
+.searching .results {scroll-margin-top:205px}
+.inspiration {position:relative;margin-top:46px}
+.inspiration>.trip-tools:not(.recents){justify-content:space-between}
+.inspiration h2,.surface h2,.results h2 {font-weight:480;line-height:1.17}
+.home-sights {margin-top:20px;display:flex;gap:18px;flex-wrap:wrap}
+.mobile-mira {display:none}
+.destinations>div {position:relative}
+.destinations>div>button {aspect-ratio:1.16;border-radius:19px;background:linear-gradient(transparent 30%,#261912c2)}
+.destinations .save-item {position:absolute;right:12px;top:12px;margin:0}
+.destinations .save-item button {font-size:0;gap:0;width:35px;height:35px;background:#30201b63;border:1px solid #fff8;border-radius:50%;justify-content:center;color:white}
+.destinations .save-item button[aria-pressed=true] {background:var(--card);color:var(--clay)}
+.recents,.picks {flex-wrap:wrap;justify-content:flex-start;margin:14px 0}
+.picks button,.recents button:not(.back) {padding:8px 15px;background:var(--card);border:1px solid var(--rule);border-radius:30px;font-size:14px;font-weight:600}
+.picks button[aria-pressed=true],.recents button:not(.back):hover {background:var(--action);color:var(--accent-ink)}
+.mira-launch {position:fixed;bottom:22px;right:22px;z-index:12;box-shadow:0 6px 20px #091d2333;border:1px solid #ffffff6b}
+.drop-alert {right:145px}
+.mira-dialog {margin:auto;max-width:min(92vw,530px);color:var(--ink);padding:30px}
+.mira-dialog::backdrop {background:#261912c2;backdrop-filter:blur(4px)}
+.mira-dialog .icon-btn {float:right}
+.mira-dialog h2,.mira-dialog form {margin:20px 0}
+.mira-dialog form {border:1px solid var(--rule)}
+.kicker {font-size:12px;font-weight:750;letter-spacing:.14em;text-transform:uppercase;color:var(--clay)}
+.page h1 {font-weight:470}
+.login {box-shadow:0 12px 36px var(--shadow);border-radius:22px;margin-bottom:30px}
+.prefs textarea,.picks input,.mira-content select {display:block;width:100%;padding:10px 14px;border-radius:12px;background:var(--paper);border:1px solid var(--rule);margin:8px 0}
+.picks input {width:132px;display:inline}
+.explore-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:20px}
+.explore-grid .surface {margin:0;overflow:hidden;display:flex;flex-direction:column;padding:0 20px 18px}
+.city-photo {position:relative}
+.city-photo img {width:100%;aspect-ratio:1.65;object-fit:cover}
+.explore-grid p {margin:10px 0 20px}
+.explore-grid .trip-tools:last-child {margin:auto 0 0;gap:10px;font-size:13px;border-top:1px solid var(--rule);padding-top:14px}
+.explore-grid .primary {display:inline-flex;align-items:center;gap:4px;padding:9px 13px;font-size:14px}
+.stat-grid {display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-block:18px}
+.stat-grid>* {border:1px solid var(--rule);border-radius:18px;padding:20px;color:var(--muted);overflow-wrap:anywhere}
+.stat-grid strong {display:block;font:500 clamp(22px,2vw,36px) var(--display);color:var(--ink)}
+.next-trip {background-size:cover;background-position:center;padding:36px;color:white;border-radius:20px}
+.next-trip h2 {font:450 40px var(--display)}
+.plan-row {width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:16px}
+.plan-row img {width:100px;height:72px;object-fit:cover;border-radius:12px}
+.plan-row button {border:none;color:var(--pine)}
+.plan-preview {grid-column:1/-1}
+.expense-track {display:flex;overflow:hidden;border-radius:10px;height:12px;margin:14px 0}
+.expense-track span {background:#9f542e}
+.expense-track span:nth-child(2){background:#ca613c}
+.expense-track span:nth-child(3){background:#eab253}
+.expense-track span:nth-child(4){background:#6696ad}
+.expense-track span:nth-child(5){background:#92644d}
+.skeleton i {display:block;height:110px;margin-top:14px;border-radius:18px;background:linear-gradient(100deg,var(--soft) 30%,var(--card),var(--soft) 70%);background-size:250% 100%;animation:shimmer 1.6s linear infinite}
+.result-grid {display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start;gap:24px;margin-top:22px}
+.filter-box {padding:16px;background:var(--card);border:1px solid var(--rule);border-radius:18px}
+.filter-box summary {color:var(--pine)}
+.filter-box .filters {display:grid;grid-template-columns:1fr;padding:0;background:none}
+.air-logo {display:inline-block;width:29px;height:29px;object-fit:contain;margin-right:8px}
+.home-filters a {margin-left:auto}
+.flight-line {margin:12px 0;color:var(--pine);max-width:350px}
+.flight-line::before,.flight-line::after {content:"";width:28%;border-top:1px dashed var(--muted)}
+.flight-line strong:first-child {order:-1}
+.flight-line strong:last-child {order:1}
+.flight-line svg {transform:rotate(45deg);flex-shrink:0}
+.offer {align-items:start;overflow-wrap:anywhere}
+.offer .offer-price {border-left:1px solid var(--rule);padding-left:16px}
+.offer-body {flex-wrap:wrap}
+.offer-body>div {flex:1 1 240px;min-width:0}
+.offer-price strong {color:var(--pine)}
+.planner-layout:has(.mira-board) {grid-template-columns:minmax(280px, .78fr) minmax(0,1.45fr)}
+.mira-board .picks {gap:6px}
+.mira-board .picks button {padding:7px 12px}
+.mira-content {min-width:0}
+.mira-content .surface {margin:12px 0;padding:14px}
+.mira-content .result-grid,.mira-content .offer,.mira-content .geo {display:block}
+.mira-content .offer-price {border:0;padding:14px 0 0}
+.mira-content .day-heading {flex-wrap:wrap}
+.mira-content .day-plan {border:0;padding:0}
+.mira-content .map-list {max-height:155px}
+.mira-content h3 {font-weight:650}
+.mira-content progress {width:100%;accent-color:var(--pine)}
+.stay-reel {display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-block:14px}
+.stay-reel article {flex:0 0 min(82%,245px);padding:12px;border:1px solid var(--rule);border-radius:16px;scroll-snap-align:start}
+.stay-reel img {width:100%;height:150px;object-fit:cover;border-radius:10px;margin-bottom:12px}
+.stay-reel p {margin:8px 0}
+@media(min-width:1111px) and (min-height:730px){
+  .searching .search-box:not(:has(.rail-panel)) {position:sticky;top:0;z-index:6}
+  .filter-box {position:sticky;top:210px;max-height:calc(100vh - 230px);overflow:auto}
+  .mira-content .filter-box {position:static}
+}
+@media(max-width:1080px){
+  .mast .mast-inner {gap:10px}
+  .mast .mast-inner nav {margin:0;gap:28px}
+  .mast nav a {padding:4px 0}
+  .result-grid {grid-template-columns:minmax(0,1fr)}
+  .planner-layout:has(.mira-board) {grid-template-columns:minmax(0,1fr)}
+  .slide-controls {bottom:100px}
+}
+@media(max-width:800px){
+  .mast .mast-inner {display:flex;flex-wrap:nowrap;padding:12px 16px}
+  .mast .mast-inner nav {position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--rule);padding:8px 4px max(8px,env(safe-area-inset-bottom));gap:0;justify-content:space-evenly;z-index:30}
+  .mast .mast-inner nav a {display:flex;flex-direction:column;gap:3px;font-size:12px;padding:3px 6px;box-shadow:none}
+  .mast .mast-inner nav a svg {display:block}
+  .mast .wordmark {font-size:31px}
+  .mira-launch {display:none}
+  .mobile-mira {display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:600;font-size:12px;color:var(--pine)}
+  .mira-launch span {display:none}
+  .drop-alert {bottom:82px;right:73px}
+  .search-body,.page {padding-bottom:134px}
+  .hero {height:340px}
+  .hero-inner {padding-bottom:78px}
+  .hero h1 {font-size:clamp(42px,10.5vw,68px)}
+  .hero p {font-size:15px;margin:9px 0 19px}
+  .slide-controls {right:20px;bottom:62px;font-size:12px}
+  .slide-controls button {width:32px;height:32px}
+  .slide-controls svg {width:18px}
+  .search-box {margin-top:-46px;padding:0 16px 18px}
+  .search-box .search-fields label {padding:9px}
+  .search-fields label svg {top:10px;left:9px}
+  .stat-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stat-grid>* {padding:14px;font-size:14px}
+  .offer .offer-price {border:0;padding:0}
+  .destinations>div>button {aspect-ratio:.86}
+  .inspiration {margin-top:28px}
+  .inventory {position:static;margin-bottom:12px}
+  .search-box .modes {margin-bottom:8px}
+  .mast .travel-mode {order:0;margin-left:auto}
+}
+@media(max-width:620px){
+  .mast .mast-inner {flex-wrap:wrap}
+  .mast .travel-mode button {padding:6px 9px;font-size:11px}
+  .mast .travel-mode svg,.mast .account-link svg {display:none}
+  .mast .account-link {padding:9px 11px}
+  .mast .head-tools {gap:4px}
+  .mast .icon-btn {width:29px}
+  .mira-input {padding:5px 5px 5px 12px;gap:5px}
+  .mira-input input {font-size:13px}
+  .mira-input button {font-size:13px;padding:11px 12px;gap:5px}
+  .mira-input>svg {display:none}
+  .mira-dialog {padding:19px}
+  .inventory {font-size:12px}
+  .plan-row {gap:8px;font-size:13px}
+  .plan-row img {width:55px;height:60px}
+  .home-filters {gap:6px}
+  .home-filters button {font-size:12px;padding:7px 10px}
+  .home-filters a {font-size:12px}
+  .trip-nav {gap:12px;font-size:13px}
+  .mira-content .offer {padding:12px}
+  .search-fields :is(input,select) {font-size:14px}
+  .search-box .modes button {padding:14px 0}
+  .rail-panel .offer {display:block}
+  .destinations button>span {font-size:22px}
+}
+@media(max-width:390px){
+  .mast .mast-inner {padding:11px 12px;gap:5px}
+  .mast .travel-mode button {padding:5px 6px}
+  .search-body,.hero-inner,.page:not(.narrow) {padding-inline:12px}
+}
+[data-theme=dark] {
+  color-scheme:dark;
+  --paper:#171513;--card:#221f1c;--soft:#302a25;--rule:#493f37;
+  --ink:#fff4e7;--muted:#c9b9aa;--pine:#ffdfbd;--clay:#ffb88f;
+  --action:#f6b389;--hover:#ffd0ae;--accent-ink:#381d10;
+  --field:#1b1917;--wash:#482f21;--shadow:#08050242;
+}
+[data-theme=dark] :is(.surface p,.offer p,.inventory,.intro) {color:var(--muted)}
+[data-theme=dark] :is(.text-pine,.trip-nav a[aria-current]) {color:var(--clay)}
+[data-theme=dark] .reservation-cover {background:linear-gradient(90deg,#241b16 10%,#241b16dd 50%,#241b1660),url('/destinations/udaipur.webp') center/cover}
+[data-theme=dark] .reservation-cover>span {color:var(--clay)}
+[data-theme=dark] .activity-marker {background:var(--soft);color:var(--clay)}
+[data-theme=dark] .reservation-row[data-selected=true] {background:var(--wash);border-color:var(--action)}
+[data-theme=dark] .demo-strip {background:var(--wash);color:var(--pine)}
+[data-theme=dark] .agent-steps>div[data-status] {background:var(--soft);color:var(--ink)}
+[data-theme=dark] .leaflet-popup-content-wrapper,[data-theme=dark] .leaflet-popup-tip {background:var(--card);color:var(--ink)}
+[data-theme=dark] [role=alert] {background:#542916;color:#ffdcc6}
+[data-theme=dark] .drop-alert {color:#30241c}
+.city-frame {overflow:hidden}
+.mira-working,.mira-working span {display:flex;align-items:center;gap:5px}
+.mira-working {margin-top:16px;font-size:15px;color:var(--muted);gap:10px}
+.mira-working i {width:5px;height:5px;background:var(--clay);border-radius:50%}
+
+@media(prefers-reduced-motion:no-preference){
+  @keyframes arrive {from {opacity:0;translate:0 8px}}
+  @keyframes fade-in {from {opacity:0}}
+  @keyframes spin {to {rotate:1turn}}
+  @keyframes thinking {0%,60%,100% {translate:0;opacity:.5} 30% {translate:0 -4px;opacity:1}}
+  @keyframes saved {50% {scale:1.24}}
+  @keyframes underline {from {scale:0 1}}
+
+  #content>.page:not([hidden]),.results,.mira-dialog[open]::backdrop {animation:fade-in .2s ease-out}
+  .hero-inner>h1,.hero-inner>p,.hero-inner>.mira-input,.search-fields,.popover,
+  .mira-dialog[open],.mira-content,.messages>div:last-child,.place-comparison,
+  .explore-grid article,.destinations>div,.conversation details[open]>:not(summary) {
+    animation:arrive .28s ease-out backwards
+  }
+  .hero-inner>p {animation-delay:50ms}
+  .hero-inner>.mira-input {animation-delay:100ms}
+  :is(.explore-grid,.destinations)>:nth-child(4n+2) {animation-delay:35ms}
+  :is(.explore-grid,.destinations)>:nth-child(4n+3) {animation-delay:70ms}
+  :is(.explore-grid,.destinations)>:nth-child(4n+4) {animation-delay:105ms}
+
+  .mast nav a[aria-current],.search-box .modes button[aria-pressed=true] {position:relative;box-shadow:none}
+  .mast nav a[aria-current]::after,.search-box .modes button[aria-pressed=true]::after {
+    content:"";position:absolute;inset:auto 0 -2px;height:2px;background:currentColor;animation:underline .22s ease-out
+  }
+  .search-spinner {animation:spin .85s linear infinite}
+  .mira-working i {animation:thinking 1.2s ease-in-out infinite}
+  .mira-working i:nth-child(2) {animation-delay:.14s}
+  .mira-working i:nth-child(3) {animation-delay:.28s}
+  .save-item button[aria-pressed=true] svg {animation:saved .32s ease-out}
+  .search-fields label,.reservation-row {transition:box-shadow .18s,border-color .18s,background-color .18s}
+  .primary,.secondary,.mira-launch,.mira-input button,.slide-controls button,.picks button,.provider-links a {
+    transition:background-color .18s,color .18s,box-shadow .18s,border-color .18s,translate .18s,scale .14s
+  }
+  :is(.primary,.secondary,.mira-launch,.mira-input button,.slide-controls button,.picks button):enabled:active {
+    scale:.97;translate:0 1px
+  }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .explore-grid article {transition:translate .24s,box-shadow .24s}
+  .explore-grid article:hover {translate:0 -3px;box-shadow:0 12px 28px var(--shadow)}
+  .city-photo img {transition:scale .5s ease-out}
+  .explore-grid article:hover .city-photo img {scale:1.045}
+  :is(.primary,.mira-launch,.mira-input button):enabled:hover:not(:active),.provider-links a:hover {translate:0 -2px}
+  .provider-links svg:last-child,.mira-input button svg,.slide-controls button svg {transition:translate .2s}
+  .provider-links a:hover svg:last-child {translate:2px -2px}
+  .mira-input button:hover svg,.slide-controls button:last-child:hover svg {translate:2px}
+  .slide-controls button:nth-last-child(2):hover svg {translate:-2px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print {.mira-launch,.mira-board,.skip {display:none!important}}
+.place-comparison>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:15px 0}
+.place-comparison img {width:100%;height:clamp(95px,12vw,185px);object-fit:cover;border-radius:12px;margin-bottom:12px}
+.place-comparison h3 {font:500 22px var(--display)}
+.place-comparison article p {margin:6px 0}
+.mira-board>.trip-tools:first-child {margin-top:0}
+.full-link,.mira-content a.back {display:inline-flex;align-items:center;gap:7px}
+.mira-content h3 {margin:10px 0}
+.mira-board .full-link {margin-top:12px}
+.mira-content .day-plan .activity-list {padding:0}
+.mira-content .day-plan .day-heading {padding:10px 0}
+.mira-content .day-plan .activity-copy {min-width:0}
+[data-theme=dark] .travel-mode button:hover:not([aria-pressed=true]) {color:var(--ink)}
+@media(max-width:620px){
+  .home-filters {row-gap:12px}
+  .home-filters a {margin-left:0}
+}
+[data-theme=dark] .activity .activity-copy p,[data-theme=dark] .listed-hours {color:var(--muted)}
+[data-theme=dark] :is(.day-route,.photo-preview,.photo-preview button) {background:var(--soft);color:var(--ink)}
+[data-theme=dark] .day-heading h3 span {color:var(--paper)}
+.mira-content .day-plan .day-heading {padding-inline:12px}
+.mira-content .day-plan .activity-list {padding-inline:8px}
+.home-sights a {display:inline-flex;align-items:center}
+.rail-panel .trip-tools h3 {font:500 24px var(--display)}
+.rail-panel .offer {border-left:4px solid var(--pine)}
+.rail-panel .offer h3 {font-size:20px}
+.rail-panel .offer p {font-variant-numeric:tabular-nums}
+@media(max-width:800px) {
+ .mast .mast-inner nav .mobile-mira {min-height:44px;justify-content:center}
+ .mast .mast-inner nav {padding-bottom:max(10px,env(safe-area-inset-bottom))}
+}
+
+/* Shared controls */
+.mast .travel-mode button:not([aria-pressed=true]),.search-fields label {color:var(--muted)}
+.mast .account-link:hover,.primary:enabled:hover,.search-fields .primary:enabled:hover,
+.mira-input button:hover,.mira-launch:hover {background:var(--hover);color:var(--accent-ink)}
+.secondary,.day-route,.travel-links a,.travel-links button.secondary,.page .modes button:not([aria-pressed=true]) {
+  color:var(--clay);border:1px solid var(--rule);background:var(--card)
+}
+.secondary:enabled:hover,.day-route:hover,.travel-links a:hover {background:var(--soft);border-color:var(--clay)}
+.picks button[aria-pressed=true],.page .modes button[aria-pressed=true],.travel-links .primary {
+  background:var(--action);color:var(--accent-ink);border-color:var(--action)
+}
+html[data-theme] .search-box .search-fields label :is(input,select),html[data-theme] .mira-input input {background:transparent;color:var(--ink)}
+html[data-theme] .mira-input input {box-shadow:none}
+body {
+  --color-ink:var(--ink);--color-paper:var(--paper);--color-pine:var(--clay);--color-mist:var(--soft);
+  accent-color:var(--action)
+}
+.mast .wordmark em {color:var(--clay)}
+.mast .travel-mode button[aria-pressed=true] {background:var(--card);color:var(--clay);box-shadow:0 1px 5px var(--shadow)}
+.mast .travel-mode {border-color:var(--rule)}
+.mast .account-link {background:var(--soft);color:var(--clay);border:1px solid var(--rule)}
+.mast .account-link:hover {background:var(--wash);color:var(--pine)}
+.surface,.offer,.search-box,.hotel-details,.geo {border:1px solid var(--rule);box-shadow:0 6px 23px var(--shadow)}
+.search-box .modes button {color:var(--muted)}
+.search-box .modes button[aria-pressed=true] {color:var(--clay)}
+.search-box .search-fields label {background:var(--field);border-color:var(--rule)}
+.mira-input {border:1px solid var(--rule)}
+html[data-theme] .mira-input input {color:var(--ink);background:transparent}
+html[data-theme] .picks button:not([aria-pressed=true]):hover {background:var(--soft)}
+:is(.brief,.login,.filters,.contact,.prefs,.tickets,.sharing,.travel-preferences,.conversation,.day-change,.rail-panel) :is(input:not([type=checkbox]):not([type=radio]),textarea,select),
+.page .trip-tools select,.city-toolbar input {background:var(--field);color:var(--ink);border-color:var(--rule)}
+input::placeholder,textarea::placeholder {color:var(--muted);opacity:1}
+html[data-theme] .bg-white {background:var(--field)}
+html[data-theme] .bg-pine {background:var(--action);color:var(--accent-ink)}
+.secondary,.back,.trip-nav a[aria-current] {color:var(--clay)}
+[data-theme=dark] .mira-dialog {box-shadow:0 12px 60px #0009}
+[data-theme=dark] :is(.hero,.scene)[data-scene=kyoto] {--title:#fff6e6;--highlight:#ffcfbf;--shade:linear-gradient(90deg,#281814eb,#331c18a6 55%,#21161233)}
+[data-theme=dark] :is(.hero,.scene)[data-scene=alps] {--title:#fffafa;--highlight:#d1ebff}
+[data-theme=dark] :is(.hero,.scene)[data-scene=amalfi] {--title:#fffaf1;--highlight:#ffc797}
+[data-theme=dark] .loading div {background:var(--soft)}
+[data-theme=dark] .mira-input {background:var(--card)}
+[data-theme=dark] .secondary:hover {background:var(--wash)}
+[data-theme=dark] .activity-marker[data-category] {background:var(--soft);color:var(--clay)}
+[data-theme=dark] .day-plan .activity + .activity::before {background:var(--rule)}
+[data-theme=dark] .travel-links .secondary {background:var(--card)}
+[data-theme=dark] .travel-links .secondary:hover {background:var(--soft)}
+[data-theme=dark] .sight-strip article {background:var(--card);color:var(--ink)}
+[data-theme=dark] .sight-strip p {color:var(--muted)}
+[data-theme=dark] .reservation-panel {background:var(--card)}
+[data-theme=dark] .map-list button {color:var(--clay)}
+[data-theme=dark] .reservation-cover p {color:var(--ink)}
+[data-theme=dark] .day-heading {background:var(--soft)}
+[data-theme=dark] .login button.text-pine {color:var(--clay)}
+[data-theme=dark] .photo-preview button {color:var(--ink)}
+[data-theme=dark] :is(.primary,.account-link,.mira-launch,.mira-input button) {text-shadow:none}
+[data-theme=dark] :is(.mira-dialog,.hotel-details,.surface,.offer) {border-color:var(--rule)}
+@media print {html[data-theme] {--ink:#241c15;--paper:white;--muted:#423831;--card:white;--soft:#f8f6f2;--clay:#833f28;--pine:#34251b;color-scheme:light}}
+
+progress {display:block;appearance:none;background:var(--rule);border:0;border-radius:12px;height:8px;overflow:hidden;margin-block:14px}
+progress::-webkit-progress-bar {background:var(--rule)}
+progress::-webkit-progress-value {background:var(--action);border-radius:10px}
+progress::-moz-progress-bar {background:var(--action);border-radius:10px}
+@media (min-width:801px) and (max-width:1540px) {
+ .mira-launch {right:9px;padding:12px}
+ .mira-launch span {display:none}
+}
+@media (min-width:801px) and (max-width:970px) {
+ .mira-launch {right:5px;padding:9px}
+}
+.explore-page>h1 {line-height:1.15;margin-bottom:14px}
+.explore-page>p {color:var(--muted)}
+.city-toolbar>input::placeholder {color:var(--muted)}
+html[data-theme=dark] .travel-links .primary {background:var(--action);color:var(--accent-ink)}
+
+[data-theme=dark] .search-box .search-fields :is(input,select) option {background:var(--card)}
+.search-box .search-fields label:focus-within {box-shadow:0 0 0 2px var(--clay)}
+.mira-input button {border-radius:32px}
+.mira-dialog .mira-input input {background:transparent}
+.picks button {font-size:13px;font-weight:600}
+.travel-links,.trip-tools {row-gap:10px}
+.mira-board .mira-content {margin-top:20px;line-height:1.55}
+.mira-board .mira-content>h3 {font:500 23px var(--display);letter-spacing:-.025em}
+.mira-board .full-link,.mira-content>a.back {display:flex;width:fit-content;margin-top:16px}
+.mira-board .full-link {border-top:1px solid var(--rule);padding-top:15px;width:100%}
+.mira-board .picks {padding-bottom:12px;border-bottom:1px solid var(--rule)}
+.mira-board .picks button {border-radius:10px}
+.trip-rows {container-type:inline-size;margin-block:18px;border:1px solid var(--rule);border-radius:16px;overflow:hidden}
+.trip-row {padding:17px 18px;display:grid;grid-template-columns:38px minmax(0,1fr) 90px 104px;gap:8px 14px;align-items:center}
+.trip-row+.trip-row {border-top:1px solid var(--rule)}
+.row-icon {background:var(--soft);color:var(--clay);width:38px;height:38px;display:grid;place-items:center;border-radius:11px}
+.row-title {display:grid;gap:2px;line-height:1.35;overflow-wrap:anywhere}
+.row-title small {color:var(--muted);font-size:12px;font-weight:550}
+.row-title strong {font-size:16px}
+.row-amount {grid-column:3;text-align:right;font-variant-numeric:tabular-nums}
+.row-link {display:flex;align-items:center;gap:4px;color:var(--clay);font-size:14px;font-weight:600;justify-self:end;min-height:36px}
+.row-link:hover {text-decoration:underline}
+.row-info {grid-column:2/-1;font-size:14px;color:var(--muted)}
+.flight-info {display:grid;grid-template-columns:64px 1fr 1fr;gap:8px;line-height:1.8;font-variant-numeric:tabular-nums}
+.stay-info {display:flex;align-items:center;gap:14px}
+.stay-info img {width:108px;height:74px;border-radius:9px;object-fit:cover}
+.summary-heading,.summary-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.summary-heading small,.summary-total small,.city-title span,.explore-grid small {color:var(--muted)}
+.summary-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,31%);gap:24px;align-items:start;margin:20px 0}
+.summary-layout .trip-rows {margin:0 0 12px}
+.summary-total {padding:20px;background:var(--soft);border-radius:16px}
+.summary-total progress {width:100%;accent-color:var(--clay)}
+.summary-total .trip-tools {margin:0 0 12px;font-size:18px}
+.summary-total small {display:block;border-top:1px solid var(--rule);padding-top:12px;margin-top:14px}
+.summary-actions {border-top:1px solid var(--rule);padding-top:16px}
+.summary-actions .travel-links {margin:0 0 0 auto}
+.page .day-plan .route-builder {margin:0;padding:10px var(--pad);border-bottom:1px solid var(--rule)}
+.day-plan .route-builder summary {padding:5px 0;font-size:14px}
+.mira-content .day-plan .route-builder {padding-inline:10px}
+.day-plan .activity-info,.day-plan .activity h4,.day-plan .activity time {color:var(--ink)}
+@container (max-width:550px){
+  .trip-row {grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:14px}
+  .row-icon {display:none}
+  .row-amount {grid-column:2}
+  .row-info {grid-column:1/-1}
+  .row-link {grid-column:1;justify-self:start;min-height:26px}
+  .flight-info {display:flex;flex-direction:column;gap:0}
+  .flight-info+.flight-info {margin-top:10px}
+  .row-title strong {font-size:15px}
+}
+.city-toolbar {display:flex;gap:14px;align-items:center;justify-content:space-between;margin-top:24px;flex-wrap:wrap}
+.city-toolbar>input {flex:1 1 280px;min-width:0}
+.city-toolbar input {background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:13px 16px}
+.city-toolbar label {display:flex;align-items:center;gap:10px;font-size:14px}
+.city-toolbar label input {width:160px;max-width:48vw}
+.explore-page>.picks {margin:16px 0 28px;justify-content:flex-start}
+.explore-page>.picks span {color:var(--muted);margin-left:auto;font-size:14px}
+.city-photo {margin:0 -20px}
+.city-photo .save-item {position:absolute;right:14px;top:7px}
+.city-photo .save-item button {border-radius:30px;justify-content:center;width:36px;height:36px;background:var(--card);color:var(--ink);gap:0;font-size:0}
+.city-photo .save-item button[aria-pressed=true] {color:var(--clay)}
+.city-title {display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:18px 0 5px}
+.city-title h2 {font-size:27px;min-width:0}
+.city-title span {font-size:14px;text-align:right}
+.city-more {display:grid;justify-items:center;gap:24px;margin-top:28px}
+.explore-grid {grid-template-columns:repeat(auto-fill,minmax(min(325px,100%),1fr))}
+.explore-grid label {display:inline-flex;align-items:center;gap:5px}
+.explore-grid input {accent-color:var(--clay)}
+@media(max-width:960px){
+  .summary-layout {grid-template-columns:1fr;gap:12px}
+  .summary-actions .travel-links {margin-left:0}
+}
+@media(max-width:800px){
+  .scene[data-scene=kyoto] img {object-position:92% center}
+  :is(.hero,.scene)[data-scene=kyoto] {--shade:linear-gradient(90deg,#ffeddfef,#ffe8dbc9 61%,#ffe8db22)}
+  :is(.hero,.scene)[data-scene=amalfi] {--shade:linear-gradient(90deg,#20140cce,#25191988)}
+  :is(.hero,.scene)[data-scene=alps] {--shade:linear-gradient(90deg,#111834df,#1727438c)}
+  .slide-controls {background:#23170dbd}
+  .mira-board .picks {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  .summary-actions .travel-links,.summary-actions>button {width:100%}
+  .city-title h2 {font-size:24px}
+  .mira-content .day-plan .activity-list {padding-inline:8px}
+}
+@media(min-width:801px) and (max-width:1000px){
+  .hero-inner {padding-bottom:130px}
+  .slide-controls {bottom:94px}
+}
+.provider-panel {margin-block:20px;padding:clamp(16px,2vw,24px);background:var(--card);border:1px solid var(--rule);border-radius:18px}
+.provider-panel h3 {font:500 24px/1.25 var(--display);letter-spacing:-.03em}
+.provider-panel p {color:var(--muted);margin:6px 0 18px;line-height:1.55}
+.provider-links {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}
+.provider-links a {display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--soft);border:1px solid var(--rule);color:var(--ink);font-weight:600;font-size:15px;border-radius:12px;text-decoration:none}
+.provider-links a:hover,.provider-links a:focus-visible {background:var(--wash);border-color:var(--clay)}
+.provider-links svg {width:19px;height:19px;flex:none;color:var(--clay)}
+.provider-links svg:last-child {width:16px;margin-left:auto}
+@media print {.provider-links {display:none}}

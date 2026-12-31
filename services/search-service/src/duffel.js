@@ -1,3 +1,4 @@
+import {noteDestination} from "./trends.js";
 import { pooled } from "./providerPool.js";
 import { backupSearch } from "./searchApi.js";
 import { readFile } from "node:fs/promises";
@@ -153,6 +154,7 @@ export async function supplier(req, res) {
     const { offers } = result;
     const sorted = offers.filter(o => o.id && o.amount != null && Number.isFinite(Number(o.amount)) && /^[A-Z]{3}$/.test(o.currency))
       .sort((a,b) => a.currency.localeCompare(b.currency) || Number(a.amount) - Number(b.amount));
+    if(sorted.length && ["serpapi","searchapi"].includes(mode))noteDestination(parsed.data);
     res.json({ mode, ...result, offers: sorted.slice(0, 40) });
   } catch (err) {
     if (err.status===429) return res.status(429).json({error:err.message});

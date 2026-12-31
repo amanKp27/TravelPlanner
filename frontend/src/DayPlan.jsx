@@ -79,7 +79,7 @@ export default function DayPlan({day,index,destination,research,hotel,revise,bus
       </a>}
     </header>
     {mapped.length>=2 && mapped.length<=11 && <details className="route-builder">
-      <summary>Preview a route for mapped stops</summary>
+      <summary>Route preview · {mapped.length} mapped stops</summary>
       <p>Only mapped stops are included. This preview leaves your schedule unchanged.</p>
       <RoutePreview points={mapped}/>
     </details>}

@@ -9,8 +9,11 @@ const departure = new Intl.DateTimeFormat("en-IN", {
 });
 
 export default function TripChat(props) {
-  if(!props.demo) return <LivePlanner {...props}/>;
-  return <DemoPlanner {...props}/>;
+  const [initialPrompt]=useState(props.initialPrompt);
+  const {active,initialPrompt:pending,consumePrompt}=props;
+  useEffect(()=>{if(active && pending)consumePrompt();},[active,pending,consumePrompt]);
+  if(!props.demo) return <LivePlanner {...props} initialPrompt={initialPrompt}/>;
+  return <DemoPlanner {...props} initialPrompt={initialPrompt}/>;
 }
 
 function DemoPlanner(props) {
@@ -38,9 +41,10 @@ function DemoPlanner(props) {
   </>;
 }
 
-function SandboxPlanner({ user,initial,options,finding,clear,gatewayUrl, token, formatPrice, onReview, active, userId }) {
+function SandboxPlanner({ initialPrompt,user,initial,options,finding,clear,gatewayUrl, token, formatPrice, onReview, active, userId }) {
   const [saved] = useState(() => {
     try {
+      if(initialPrompt && !initial) return null;
       const snapshot = initial ?? JSON.parse(sessionStorage.getItem("travel.plan"));
       return snapshot?.userId === userId ? snapshot : null;
     } catch { return null; }
@@ -58,7 +62,7 @@ function SandboxPlanner({ user,initial,options,finding,clear,gatewayUrl, token, 
   useEffect(() => {
     if (active && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
   }, [messages, active]);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialPrompt || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -128,7 +132,7 @@ function SandboxPlanner({ user,initial,options,finding,clear,gatewayUrl, token, 
       <div ref={thread} aria-live="polite" className="messages">
         {messages.map((entry, index) => (
           <div key={index} className={entry.author === "You" ? "question" : "answer"}>
-            <strong className="text-sm">{entry.author}</strong>
+            <strong className="text-sm">{entry.author==="Planner"?"Mira":entry.author}</strong>
             <p className="whitespace-pre-wrap">{entry.text}</p>
           </div>
         ))}

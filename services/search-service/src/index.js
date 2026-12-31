@@ -1,5 +1,6 @@
 import {monitor} from "../../shared/monitor.mjs";
 import express from "express";
+import {popular} from "./trends.js";
 import { supplier } from "./duffel.js";
 import { suggest, resolvePlace, ensureRoute, ensureStays } from "./catalog.js";
 import dotenv from "dotenv";
@@ -20,6 +21,7 @@ const PORT = process.env.PORT || 4002;
 
 app.use(express.json());
 
+app.get("/search/popular",(_req,res)=>res.json({cities:popular()}));
 app.get("/search/destinations", suggest);
 app.get("/search/location", asyncHandler(async (req, res) => {
   const input = z.string().trim().min(1).max(120).safeParse(req.query.city);

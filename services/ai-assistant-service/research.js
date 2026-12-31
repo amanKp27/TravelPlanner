@@ -62,7 +62,7 @@ function suitableFlights(offers, date) {
   return offers?.filter(o => o.segments.at(-1).arrival.startsWith(date)) ?? [];
 }
 
-export function choose(trip, data, previous, change = "") {
+export function choose(trip, data, previous, change = "",stayId) {
   const nights = stayNights(trip.checkIn, trip.checkOut);
   const hotels = data.hotels.map(h => ({ ...h, cost: Number(h.amount) * (h.nightly ? nights : 1) }))
     .sort((a,b) => a.cost - b.cost);
@@ -84,7 +84,7 @@ export function choose(trip, data, previous, change = "") {
   const railCost = byTrain && hasRail ? trip.railBudget || 0 : 0;
   const allowance = (nights + 1) * trip.daily;
   const affordable = hotels.filter(h => !trip.budget || h.cost + (flights?.fare ?? railCost) + allowance <= trip.budget);
-  const named = hotels.find(h => change.toLowerCase().includes(h.name.toLowerCase()));
+  const named = stayId ? hotels.find(h=>h.id===stayId) : hotels.find(h => change.toLowerCase().includes(h.name.toLowerCase()));
   const prior = hotels.find(h => h.id === previous?.hotel?.id);
   const best = affordable.toSorted((a,b) => (b.rating || 0) - (a.rating || 0))[0];
   const cheap = /cheaper|cheapest|save money|lower.*budget/i.test(change);

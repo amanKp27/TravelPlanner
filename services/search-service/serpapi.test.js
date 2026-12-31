@@ -39,12 +39,14 @@ test("round trip uses the selected outbound and sends only the booking token to 
 });
 
 test("hotel search preserves a pool constraint, stay total and map coordinates", async t => {
-  const queries = fixture(t, [{ properties: [{ name: "Stay", total_rate: { extracted_lowest: 5600 },
+  const queries = fixture(t, [{ properties: [{ name: "Stay", images:[{original_image:"https://example.org/full.jpg",thumbnail:"https://example.org/small.jpg"}], total_rate: { extracted_lowest: 5600 },
     gps_coordinates: { latitude: 15, longitude: 73 }, amenities: ["Outdoor pool"] }] }]);
   const [stay] = await searchSerpApi({ kind: "hotel", destination: "Goa", checkIn: departure,
     checkOut: returnDate, adults: 2, amenity: "6" }, "fixture");
   assert.equal(queries[0].get("amenities"), "6");
   assert.deepEqual(stay.coordinates, [15,73]);
+  assert.equal(stay.photo,"https://example.org/full.jpg");
+  assert.equal(stay.thumbnail,"https://example.org/small.jpg");
   assert.equal(stay.amount, 5600);
   assert.equal(stay.nightly, false);
 });

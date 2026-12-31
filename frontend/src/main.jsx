@@ -6,6 +6,8 @@ import '@fontsource-variable/dm-sans/wght.css'
 import './index.css'
 import './theme.css'
 import App from './App.jsx'
+import './rovia.css'
+document.documentElement.dataset.theme=localStorage.getItem("rovia.theme") || "light"
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

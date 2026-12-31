@@ -88,8 +88,9 @@ export async function searchSerpApi(input, key) {
         coordinates: coordinates(property), amenities: property.amenities ?? [],
         address: property.address, nearby: (property.nearby_places ?? []).map(p => p.name).filter(Boolean),
         gallery: (property.images ?? []).slice(0, 8).map(image =>
-          externalLink(image.thumbnail) ?? externalLink(image.original_image)).filter(Boolean),
-        photo: externalLink(property.images?.[0]?.thumbnail) ?? externalLink(property.images?.[0]?.original_image),
+          externalLink(image.original_image) ?? externalLink(image.thumbnail)).filter(Boolean),
+        photo: externalLink(property.images?.[0]?.original_image) ?? externalLink(property.images?.[0]?.thumbnail),
+        thumbnail: externalLink(property.images?.[0]?.thumbnail),
         link: externalLink(property.link) ?? "https://www.google.com/travel/hotels?" + query,
       };
     });
@@ -120,7 +121,7 @@ export async function searchSerpApi(input, key) {
   const link = externalLink(result.search_metadata?.google_flights_url) ??
     "https://www.google.com/travel/flights?q=" + encodeURIComponent(from.code + " to " + to.code + " " + input.departure + (input.returnDate ? " return " + input.returnDate : "") + " for " + travelers.adults + " adults");
   return [...(result.best_flights ?? []), ...(result.other_flights ?? [])].map((option, i) => ({
-    id: String(i), name: option.flights[0].airline, amount: option.price, currency: "INR", link,
+    id: String(i), logo:externalLink(option.airline_logo ?? option.flights[0].airline_logo), name: option.flights[0].airline, amount: option.price, currency: "INR", link,
     duration: option.total_duration,
     next: option.departure_token && input.returnDate && !input.departureToken
       ? { ...input, departureToken: option.departure_token } : null,

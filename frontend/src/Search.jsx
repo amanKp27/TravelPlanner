@@ -1,5 +1,7 @@
+import { Hero } from "./Rovia";
+import { places,useRecent,inSeason } from "./places";
 import { Save, Watch } from "./TripTools.jsx";
-import { Plane, BedDouble, TrainFront, ArrowUpRight, Search as Magnifier, UsersRound, CalendarDays, MapPin, ArrowLeftRight } from "lucide-react";
+import { Plane, BedDouble, TrainFront, ArrowUpRight, Search as Magnifier, LoaderCircle, UsersRound, CalendarDays, MapPin, ArrowLeftRight } from "lucide-react";
 const modes = { Flights: Plane, Hotels: BedDouble, Trains: TrainFront };
 import { useState, useRef, useEffect, useContext } from "react";
 import { Tools } from "./toolsContext";
@@ -11,8 +13,21 @@ import { lookup } from "./supplier";
 import { Discovery, RailResults } from "./Discovery";
 import { dateAfter, flightTime, money, hotelOffer, flightOffer, nights } from "./travel";
 
-export default function Search({ demo, initialDestination, gatewayUrl, onReview, active, supplierMode }) {
-  const { observe } = useContext(Tools);
+export default function Search({ startPlan,visit,demo, initialDestination, gatewayUrl, onReview, active, supplierMode }) {
+  const recent=useRecent();
+  const { observe, entries } = useContext(Tools);
+  const saved = p=>entries.some(e=>e.kind==="destination" && e.name===p[0]);
+  const [trend,setTrend]=useState([]);
+  const [focus,setFocus]=useState("Featured");
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch(new URL("/search/popular",gatewayUrl),{signal:controller.signal}).then(r=>r.ok?r.json():{}).then(data=>{
+      if(Array.isArray(data.cities))setTrend(data.cities);
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[gatewayUrl]);
+  const picks=places.filter(p=>focus==="Weekend"?p[1]==="India":focus==="In season"?inSeason(p):
+    focus==="Trending"?trend.includes(p[0]):true).sort((a,b)=>focus==="Trending"?trend.indexOf(a[0])-trend.indexOf(b[0]):Number(saved(b))-Number(saved(a))).slice(0,4);
   const supplier = !demo && ["serpapi","searchapi","live"].includes(supplierMode);
   const [type, setType] = useState("Flights");
   const [roundTrip, setRoundTrip] = useState(false);
@@ -57,6 +72,7 @@ export default function Search({ demo, initialDestination, gatewayUrl, onReview,
     const params = new URLSearchParams();
     for (const [key, value] of form) if (value.trim()) params.set(key, value.trim());
     if (hotel && params.get("checkOut") <= checkIn) { setError("Check-out must be after check-in."); return; }
+    recent.add(destination);
     const request = ++serial.current;
     const criteria = { ...Object.fromEntries(params), kind: hotel ? "hotel" : "flight" };
     const title = hotel ? destination + " / " + checkIn + " to " + checkOut : route;
@@ -98,9 +114,8 @@ export default function Search({ demo, initialDestination, gatewayUrl, onReview,
   }
   const rows = result && (hotel ? result.hotels : result.flights);
   return <>
-    <section className="hero"><div className="hero-inner"><h1>Where to <em>next?</em></h1>
-      <p>Find flights, stays and trains for your next adventure.</p></div></section>
-    <div className="search-body"><section className="search-box" aria-label="Travel search">
+    {!result && !busy && <Hero active={active} startPlan={startPlan}/>}
+    <div className={"search-body"+(result || busy?" searching":"")}><section className="search-box" aria-label="Travel search">
       <div className="modes">{["Flights","Hotels","Trains"].map(value => { const Icon = modes[value]; return <button key={value} type="button"
         aria-pressed={value === type} onClick={() => switchType(value)}><Icon size={20}/>{value}</button>})}</div>
       <div className="inventory"><small>{train ? "Confirm schedules and tickets with the rail operator" : demo ? "Simulated prices and availability" : supplier ? "Live prices · Book with the provider" : "Search directly with travel providers"}</small></div>
@@ -129,8 +144,8 @@ export default function Search({ demo, initialDestination, gatewayUrl, onReview,
             if (day && day > returnDate) setReturnDate(new Date(Date.parse(day) + 3 * 86400000).toISOString().slice(0,10));
           }} required /></label>}
         {google && supplier && !hotel && !train && roundTrip && <label><CalendarDays/>Return<input type="date" name="returnDate" min={departure} required value={returnDate} onChange={e=>setReturnDate(e.target.value)} /></label>}
-        {supplier && !train && <label><UsersRound/>Travelers<select name="adults">
-          {Array.from({ length: google ? (hotel ? 4 : 9) : 1 }, (_,i) => <option key={i} value={i+1}>{i+1} {i ? "adults" : "adult"} · {hotel ? "1 room" : "Economy"}</option>)}
+        {supplier && !train && <label><UsersRound/>{hotel?"Guests · 1 room":"Travelers"}<select name="adults">
+          {Array.from({ length: google ? (hotel ? 4 : 9) : 1 }, (_,i) => <option key={i} value={i+1}>{i+1} {i ? "adults" : "adult"}</option>)}
         </select></label>}
         {hotel && google && supplier && <label>Amenities<select name="amenity">
           <option value="">Any amenity</option><option value="35">Free Wi-Fi</option><option value="6">Pool</option>
@@ -138,26 +153,36 @@ export default function Search({ demo, initialDestination, gatewayUrl, onReview,
         </select></label>}
         {demo && !train && <label>{hotel ? "Max nightly rate (₹)" : "Max flight fare (₹)"}<input type="number" min="0.01" step="0.01"
           name={hotel ? "maxHotelPrice" : "maxFlightPrice"} placeholder="Any price" /></label>}
-        <button className="primary" disabled={busy || (!train && !supplierMode)}><Magnifier size={19}/>{busy ? "Searching…" : "Search"}</button>
+        <button className="primary" disabled={busy || (!train && !supplierMode)}>{busy ? <LoaderCircle className="search-spinner" aria-hidden="true" size={19}/> : <Magnifier size={19}/>}{busy ? "Searching…" : "Search"}</button>
       </form>
       {error && <p role="alert">{error}</p>}
     </section>
-    {busy && <div className="loading" role="status" aria-label="Searching"><div/><div/><div/></div>}
+    {busy && <div className="skeleton" role="status" aria-label="Searching"><i/><i/><i/></div>}
     {!result && !busy && <section className="inspiration">
-      <div className="trip-tools"><h2>Explore destinations</h2>
-        {google && <button className="explore-link" onClick={() => discover(formRef.current.elements.destination.value.trim())}>Explore my destination <ArrowUpRight size={17}/></button>}
-      </div>
-      <div className="destinations">{["Goa","Jaipur","Kyoto","Paris"].map((name,i) =>
+      {recent.items.length>0 && <div className="trip-tools recents"><small>Recent searches</small>{recent.items.map(item=><button key={item} onClick={()=>visit(item)}>{item}</button>)}<button className="back" onClick={recent.clear}>Clear</button></div>}
+      <div className="trip-tools"><h2>{focus==="Featured" && picks.some(saved)?"Inspired by your wishlist":"Places worth the trip"}</h2>
+        <a href="#explore" className="back">Explore all →</a></div>
+      <div className="picks home-filters">{["Featured","Weekend","In season",...(trend.length?["Trending"]:[])].map(f=>
+        <button key={f} aria-pressed={focus===f} onClick={()=>setFocus(f)}>{f}</button>)}
+        <a className="back" href="#explore">Find by budget →</a></div>
+      {focus==="Trending" && <small>Popular Rovia searches over the last day</small>}
+      {!picks.length && <p>No seasonal picks for this month. <a className="back" href="#explore">Browse all destinations</a></p>}
+      <div className="destinations">{picks.map(([name,country,,,,photo]) =>
         <div key={name}><button aria-label={name} onClick={() => {
+          recent.add(name);
           formRef.current.elements.destination.value = name;
           setError("");
           if (google) discover(name);
           else formRef.current.elements.destination.focus();
         }}>
-          <img src={"/"+name.toLowerCase()+".jpg"} alt="" />
-          <span>{name}<small>{["India","India","Japan","France"][i]}</small></span>
+          <img src={photo} alt="" loading="lazy"/>
+          <span>{name}<small>{country}</small></span>
           <ArrowUpRight size={20}/>
         </button><Save name={name}/></div>)}
+      </div>
+      <div className="home-sights">
+        {google && <button className="explore-link" onClick={() => discover(formRef.current.elements.destination.value.trim())}>Explore my destination <ArrowUpRight size={17}/></button>}
+        <a className="back" href="#saved">View wishlist →</a>
       </div>
       {explore && <Discovery key={explore} gatewayUrl={gatewayUrl} destination={explore} auto />}
     </section>}

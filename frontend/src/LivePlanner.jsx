@@ -1,4 +1,9 @@
 import { RailCompare } from "./RailCompare";
+import {inspectRequest} from "./inspect";
+import {places} from "./places";
+import {ComparePlaces} from "./Rovia";
+import {TripRows} from "./TripRows";
+import { Mira } from "./Mira";
 import { SharePlan } from "./Group";
 import { useEffect, useRef, useState } from "react";
 import { TripBrief, Guide } from "./Guide";
@@ -28,51 +33,43 @@ function download(plan) {
   const url = URL.createObjectURL(new Blob([lines.join("\n")], {type:"text/plain;charset=utf-8"}));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "TravelPlanner-" + trip.checkIn + ".txt";
+  link.download = "Rovia-" + trip.checkIn + ".txt";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function Costs({ plan, send, busy }) {
   const { choice, inventory, research } = plan;
-  const { hotel, out, back, allowance, total, complete } = choice;
+  const { hotel, allowance, total, complete } = choice;
   const margin = inventory.budget - total;
-  return <aside className="surface itinerary">
+  return <aside className="surface itinerary trip-summary">
+    <div className="summary-heading"><div>
     <h2>{inventory.from} → {inventory.to}</h2>
     <p>{inventory.checkIn} to {inventory.checkOut} · {inventory.adults} adult{inventory.adults > 1 && "s"}</p>
-    <small>Checked {new Date(research.checkedAt).toLocaleString("en-IN")}</small>
+    </div><small>Prices checked {new Date(research.checkedAt).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</small></div>
+    <div className="summary-layout"><div><TripRows choice={choice} expanded/>
     {choice.byTrain && <div className="leg"><strong>Rail and local transit</strong>
       <p>{choice.railCost ? money(choice.railCost) + " · your return fare estimate" : "Operator fare required"}</p>
       {choice.cheapestAir && <p>Lowest flight pair · {money(choice.cheapestAir)}</p>}
     </div>}
     {!research.weather.length && <p>Forecast unavailable for these dates. Refresh closer to departure.</p>}
-    {[["Outbound",out],["Return",back]].map(([label,flight]) => flight && <div key={label} className="leg">
-      <small>{label}</small>
-      <div className="trip-tools"><strong>{flight.name}</strong><strong>{money(flight.amount)}</strong></div>
-      {flight.link && <a className="back" href={flight.link} target="_blank" rel="noreferrer">Check {label.toLowerCase()} flights</a>}
-      {flight.segments.map((s,i) => <p key={i}>{s.number} · {s.origin} {s.departure} → {s.destination} {s.arrival}</p>)}
-    </div>)}
-    {hotel && <div className="leg"><small>Full stay · 1 room</small>
-      <div className="trip-tools"><strong>{hotel.name}</strong><strong>{money(hotel.cost)}</strong></div>
-      {hotel.photo && <img className="hotel-photo" src={hotel.photo} loading="lazy" alt={hotel.name} onError={e=>{e.currentTarget.hidden=true;}}/>}
-      <p>{hotel.rating && hotel.rating + "/5 · "}<a href={hotel.link} target="_blank" rel="noreferrer" className="back">Check hotel and dates ↗</a></p>
-    </div>}
-    <div className="leg">
-      <p>Daily expenses · {money(allowance)} allowed for the trip</p>
+    </div><div className="summary-total">
+      {allowance>0 && <p>Daily spending allowance · {money(allowance)} total</p>}
       <div className="trip-tools"><strong>{complete ? "Estimated cost" : "Known costs only"}</strong><strong>{money(total)}</strong></div>
       {inventory.budget > 0 && <progress aria-label="Budget used" max={inventory.budget} value={Math.min(total,inventory.budget)}/>}
       {inventory.budget > 0 && <p>{money(Math.abs(margin))} {margin < 0 ? "over budget" : "remaining before unpriced costs"}</p>}
       {!complete && <p>Missing fares or accommodation are excluded.</p>}
       {!allowance && <p>Meals, activities and local travel are extra.</p>}
       {choice.combinations > 0 && <small>{choice.combinations} flight and stay combinations compared</small>}
-    </div>
+    </div></div>
+    <div className="summary-actions">
     {hotel && hotel.cost > choice.cheapest && <button className="secondary" disabled={busy}
       onClick={() => send("Keep the route, dates and flights. Choose the cheapest hotel.")}>
       Save {money(hotel.cost - choice.cheapest)} with a cheaper stay</button>}
     <div className="travel-links">
       <button className="secondary" disabled={busy} onClick={() => send("Refresh travel options and update the guide.", { refresh: true })}>Refresh prices</button>
       <button className="primary" onClick={() => download(plan)}>Download guide</button>
-    </div>
+    </div></div>
   </aside>;
 }
 
@@ -102,11 +99,13 @@ function Transport({ plan, gatewayUrl }) {
   </section>;
 }
 
-export default function LivePlanner({ gatewayUrl, token, active, userId }) {
+export default function LivePlanner({ initialPrompt,gatewayUrl, token, active, userId }) {
   const [plan, setPlan] = useState(null);
   const [plans, setPlans] = useState([]);
   const [preferences, setPreferences] = useState("");
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialPrompt || "");
+  const [compare,setCompare]=useState([]);
+  const [view,setView]=useState("Days");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -133,10 +132,13 @@ export default function LivePlanner({ gatewayUrl, token, active, userId }) {
         const data = await response.json();
         setPlans(data.plans);
         setPreferences(data.preferences);
-        const id = sessionStorage.getItem(storageKey);
+        const id = initialPrompt ? null : sessionStorage.getItem(storageKey);
         if (data.plans.some(item => item.id === id)) {
           const current = await fetch(new URL("/assistant/plans/" + id, gatewayUrl), options);
-          if (current.ok) setPlan(await current.json());
+          if (current.ok) {
+            const existing=await current.json();
+            if(!controller.signal.aborted){setPlan(existing);setView(existing.presentation?.view || "Days");}
+          }
         }
         initialized.current = true;
       } catch (err) { if (!controller.signal.aborted) setError(err.message); }
@@ -144,7 +146,7 @@ export default function LivePlanner({ gatewayUrl, token, active, userId }) {
     }
     load();
     return () => controller.abort();
-  }, [active, gatewayUrl, token, storageKey]);
+  }, [active, gatewayUrl, token, storageKey,initialPrompt]);
 
   async function request(path, body, method = "POST") {
     setBusy(true);
@@ -162,14 +164,29 @@ export default function LivePlanner({ gatewayUrl, token, active, userId }) {
   }
 
   function show(next) {
+    setCompare([]);
     setDraft("");
     setError("");
     setPlan(next);
+    setView(next?.presentation?.view || "Days");
     if (next) sessionStorage.setItem(storageKey, next.id);
     else sessionStorage.removeItem(storageKey);
   }
   async function send(message, options = {}) {
     if (busy || !message.trim()) return;
+    if(!Object.keys(options).length && /^compare /i.test(message.trim())){
+      const matches=places.filter(p=>message.toLowerCase().includes(p[0].toLowerCase()));
+      if(matches.length===2){
+        setCompare(matches);setDraft("");setError("");return;
+      }
+    }
+    setCompare([]);
+    const tab=plan && !Object.keys(options).length && inspectRequest(message);
+    if(typeof tab==="string"){
+      setView(tab);setDraft("");setError("");
+      document.querySelector(".mira-board")?.scrollIntoView({block:"nearest"});
+      return;
+    }
     const next = await request("plans", { message, id: plan?.id, revision: plan?.revision, ...options });
     if (!next) return;
     show(next);
@@ -200,26 +217,28 @@ export default function LivePlanner({ gatewayUrl, token, active, userId }) {
     </details>
     <div className="planner-layout">
       <section className="surface conversation">
-        {!plan && <TripBrief live gatewayUrl={gatewayUrl} submit={send} busy={busy} />}
-        <div ref={messages} className="messages">{plan?.messages.map((entry,i) =>
-          <div key={i} className={entry.author === "You" ? "question" : "answer"}><strong>{entry.author}</strong><p>{entry.text}</p></div>)}</div>
+        {!plan && <details open={!initialPrompt}><summary>Use the trip form</summary><TripBrief live gatewayUrl={gatewayUrl} submit={send} busy={busy} /></details>}
+        <div ref={messages} aria-live="polite" className="messages">{plan?.messages.map((entry,i) =>
+          <div key={i} className={entry.author === "You" ? "question" : "answer"}><strong>{entry.author==="Planner"?"Mira":entry.author}</strong><p>{entry.text}</p></div>)}</div>
+        {!plan && <button className="back" disabled={busy} onClick={()=>send("Compare Goa and Jaipur")}>Compare Goa and Jaipur →</button>}
         <form className="mt-4 grid gap-2" onSubmit={e => {e.preventDefault(); send(draft);}}>
           <label htmlFor="live-request">{plan ? "Revise your trip" : "Or describe your trip"}</label>
           <textarea id="live-request" value={draft} disabled={busy} maxLength={2000} onChange={e => setDraft(e.target.value)}
             placeholder={plan ? "Keep the dates and lower the budget to ₹20,000" : "Mumbai to Goa, 6–9 January 2027, under ₹30,000"} />
           <button disabled={busy || !draft.trim()} className="primary">Send</button>
         </form>
-        {busy && <p role="status">Working on your trip…</p>}
+        {busy && <div className="mira-working" role="status">Working on your trip<span aria-hidden="true"><i/><i/><i/></span></div>}
         {error && <p role="alert">{error}</p>}
       </section>
-      {plan ? <Costs plan={plan} send={send} busy={busy} /> :
-        <aside className="surface itinerary welcome"><img src="/lake.png" alt=""/><h2>Your itinerary</h2>
+      {compare.length===2?<div><ComparePlaces selected={compare}/><button className="back" onClick={()=>setCompare([])}>Back to planner</button></div>:plan ? <Mira key={plan.revision} {...{plan,send,busy,gatewayUrl,view,setView}}/> :
+        <aside className="surface itinerary welcome"><img src="/destinations/amalfi-wide.webp" alt=""/><h2>Your itinerary</h2>
           <p>Compare travel options, choose a stay and plan each day around nearby sights. Your plans are saved to your account.</p>
           <p>Check final prices and book flights, rooms and trains with the provider.</p>
         </aside>}
     </div>
     {plan && <>
 
+      <div id="full-guide"><Costs plan={plan} send={send} busy={busy}/></div>
       <SharePlan plan={plan} key={plan.id}/>
       <Transport key={plan.revision} plan={plan} gatewayUrl={gatewayUrl} />
       <Guide key={plan.revision} plan={plan} revise={send} busy={busy} gatewayUrl={gatewayUrl} token={token} />

@@ -15,7 +15,7 @@ const paymentLabels = { SUCCEEDED: "Paid", PENDING: "Payment pending", FAILED: "
 
 function download(b) {
   const lines = [
-    "TravelPlanner | Sandbox confirmation - not valid for travel",
+    "Rovia | Sandbox confirmation - not valid for travel",
     b.itemName || b.itemType, "Booking ID: " + b.id, "Booking status: " + b.status,
     b.flight && [b.flight.origin,flightTime(b.flight.departureTime),"-",b.flight.destination,flightTime(b.flight.arrivalTime)].join(" "),
     b.checkIn && "Stay: " + b.checkIn.slice(0,10) + " to " + b.checkOut.slice(0,10),
@@ -24,7 +24,7 @@ function download(b) {
   ];
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([lines.filter(Boolean).join("\n")], {type:"text/plain;charset=utf-8"}));
-  link.download = "TravelPlanner-" + b.id + ".txt";
+  link.download = "Rovia-" + b.id + ".txt";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href),1000);
 }

@@ -4,8 +4,9 @@ import { TripTools, TripNav, Journal } from "./TripTools.jsx";
 import { sections } from "./toolsContext";
 import { Group } from "./Group";
 import { Analytics } from "./BookingTools";
-import { Compass, Map, Luggage, UserRound } from "lucide-react";
-const icons = { search: Compass, planner: Map, trips: Luggage };
+import { HeaderTools, Assistant, Explore, Preferences } from "./Rovia";
+import { Compass, Map, Luggage, Search as SearchIcon } from "lucide-react";
+const icons = { search: SearchIcon, explore: Compass, planner: Map, trips: Luggage };
 import { useEffect, useState } from "react";
 import Travelers from "./Travelers";
 import AccountPanel from "./AccountPanel";
@@ -18,7 +19,7 @@ import { api } from "./toolsContext";
 
 const gatewayUrl = import.meta.env.VITE_GATEWAY_URL || (import.meta.env.PROD ? location.origin : "http://localhost:4000");
 import { money } from "./travel";
-const pages = { search: "Search", planner: "Plan a Trip", trips: "My Trips" };
+const pages = { search: "Search", explore: "Explore", planner: "Plan a Trip", trips: "My Trips" };
 function saved(key) {
   try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
 }
@@ -72,6 +73,7 @@ export default function App() {
     setSession(value);
     sessionStorage.setItem("travel.session", JSON.stringify(value));
     if (!value) {
+      setPrompt("");
       saveReview(null);
       sessionStorage.removeItem("travel.plan");
     }
@@ -97,26 +99,43 @@ export default function App() {
   function openTrip(id){
     const key="travel.active."+session.user.id;
     if(id)sessionStorage.setItem(key,id);else sessionStorage.removeItem(key);
-    setPlannerKey(n=>n+1);
+    setPrompt("");setPlannerKey(n=>n+1);
     location.hash="planner";
   }
-  if(!supplierMode && !preferred) return <main className="page" role="status">Loading TravelPlanner...</main>;
+  const [prompt,setPrompt]=useState("");
+  function startPlan(message){
+    setPrompt(message);
+    if(session) sessionStorage.removeItem("travel.active."+session.user.id);
+    setPlannerKey(k=>k+1);
+    location.hash="planner";
+  }
+  function visit(name){
+    setDestination({name,key:crypto.randomUUID()});
+    location.hash="search";
+    requestAnimationFrame(()=>document.querySelector(".search-box")?.scrollIntoView({block:"center"}));
+  }
+  if(!supplierMode && !preferred) return <main className="page" role="status">Loading Rovia…</main>;
   return <TripTools demo={demo} key={(session?.user.id ?? "guest")+demo} {...common} page={page} signIn={signIn}>
+    <a className="skip" href="#content" onClick={e=>{e.preventDefault();document.getElementById("content").focus();}}>Skip to content</a>
     <header className="mast"><div className="mast-inner">
-      <a href="#search" className="wordmark">Travel<em>Planner</em></a>
-      <nav aria-label="Main navigation">{Object.entries(pages).map(([id, name]) => { const Icon = icons[id]; return <a key={id} href={"#" + id} aria-current={(page === id || (trips && id === "trips")) ? "page" : undefined}><Icon size={18} />{name}</a>;})}</nav>
+      <a href="#search" className="wordmark">Rov<em>ia</em></a>
+      <nav aria-label="Main navigation">{Object.entries(pages).map(([id, name]) => { const Icon = icons[id]; return <a key={id} href={"#" + id} aria-current={(page === id || (trips && id === "trips")) ? "page" : undefined}><Icon size={18} />{name}</a>;})}{page!=="planner" && <button className="mobile-mira" onClick={()=>document.querySelector(".mira-dialog")?.showModal()}><Compass size={18}/>Mira</button>}</nav>
       <TravelMode demo={demo} change={changeMode}/>
-      <button className="account-link" onClick={() => signIn(page === "account" ? "search" : page)}><UserRound size={17}/>{session ? "Account" : "Sign in"}</button>
+      <HeaderTools session={session} signIn={()=>signIn(page==="account"?"search":page)} page={page}/>
     </div></header>
     {demo && <div className="demo-strip" role="status">Demo Mode · Simulated reservations and test payments only. No tickets are issued.</div>}
-    <main>
+    <main id="content" tabIndex={-1}>
+      {page==="explore" && <Explore visit={visit} startPlan={startPlan} gatewayUrl={gatewayUrl}/>}
+      {page!=="planner" && <Assistant startPlan={startPlan}/>}
+
       {demoOnly && !demo ? <DemoGate enter={()=>changeMode(true,true)} /> : <>
-      <div hidden={page !== "search"}><Search demo={demo} key={destination?.key} initialDestination={destination?.name} supplierMode={supplierMode} gatewayUrl={gatewayUrl} onReview={review} active={page === "search"} /></div>
-      {session && <div className="page" hidden={page !== "planner"}><TripChat demo={demo} key={plannerKey} userId={session.user.id} {...common} active={page === "planner"} onReview={review} /></div>}
+      <div hidden={page !== "search"}><Search startPlan={startPlan} visit={visit} demo={demo} key={destination?.key} initialDestination={destination?.name} supplierMode={supplierMode} gatewayUrl={gatewayUrl} onReview={review} active={page === "search"} /></div>
+      {session && <div className="page" hidden={page !== "planner"}><TripChat initialPrompt={prompt} consumePrompt={()=>setPrompt("")} demo={demo} key={plannerKey} userId={session.user.id} {...common} active={page === "planner"} onReview={review} /></div>}
       {trips && session && <div className="page"><h1>{batchId ? "Trip checkout" : bookingId ? "Booking details" : "My Trips"}</h1><TripNav page={bookingId || batchId?"trips":page}/>
         {page==="trips" && !demo ? <><LiveTrips {...common} open={openTrip}/><Tickets/></> : page==="admin"?<Analytics/>:batchId || bookingId || page==="trips"?<MyBookings {...common} key={page} bookingId={bookingId} batchId={batchId}/>:
           <Journal key={page} page={page} openDestination={name=>{setDestination({name,key:crypto.randomUUID()});location.hash="search";}}/>}</div>}
       {proposal && session && <PreparedTrip key={page} {...common} id={page.slice(9)} onReview={review}/>}
+      {page==="account" && session && <Preferences/>}
       {(page === "account" || gated) && <div className="page narrow"><h1>{proposal?"Review your trip":gated ? pages[trips ? "trips" : page] : "Your account"}</h1>
         {gated && <p className="intro">Sign in to {page === "planner" ? "plan your trip" : demo ? "see your reservations" : "see your saved trips"}.</p>}
         <AccountPanel gatewayUrl={gatewayUrl} session={session} onSessionChange={value => {

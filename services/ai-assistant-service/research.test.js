@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { choose } from "./research.js";
+import {presentation,selectStay} from "./presentation.js";
+import {choose} from "./research.js";
 
 const trip = { checkIn: "2027-01-06", checkOut: "2027-01-09", daily: 1000, budget: 16000, mode: "compare" };
 const flight = (amount, date) => ({ amount, duration: 95, segments: [{ arrival: date + " 17:00" }] });
@@ -13,6 +14,19 @@ const data = {
   ],
   railOut: [{}], railBack: [{}],
 };
+
+test("Mira accepts known views and only selects the exact stored stay",()=>{
+  const old={choice:choose(trip,data),research:data};
+  assert.equal(presentation({view:"<bad>"},null).view,"Days");
+  assert.equal(presentation({view:"Stays"},trip.checkIn).view,"Days");
+  assert.deepEqual(presentation({view:"Budget"},null,old,true),{view:"Budget",previousTotal:15900});
+  assert.equal(selectStay(old,"invalid"),undefined);
+  const offer=selectStay(old,"a");
+  const changed=choose(trip,data,old.choice,"Keep Inn",offer.id);
+  assert.equal(changed.hotel.id,"a");
+  assert.equal(changed.total,14400);
+  assert.deepEqual(changed.out,old.choice.out);
+});
 
 test("prices include every day, preserve same-day arrivals and honor the spending limit", () => {
   const plan = choose(trip, data);

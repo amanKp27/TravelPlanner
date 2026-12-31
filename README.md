@@ -1,4 +1,14 @@
-# TravelPlanner
+# Rovia
+
+Rovia is the app in the TravelPlanner repository. The existing project directory, Docker volumes, storage keys and deployment URLs keep their names so upgrades preserve local data.
+
+## Try the new interface
+
+- Search manually or type a request into Ask Mira. Review the request in Plan a Trip before submitting it. Explore compares featured destinations with indicative two-night budgets. Trending appears after at least three qualifying searches for a featured destination. Counts are held per server in hourly buckets for up to 24 hours.
+- In a live plan, try “show my budget”, “compare hotels” or “is it going to rain?” for a view of saved data. Try “compare Goa and Jaipur” for an editorial comparison. Choosing a different hotel requests a revised plan. Live checkout stays with the seller. Demo Mode retains the explicit reservation and payment flow.
+- The model can select an allowlisted view. React renders the controls from the stored itinerary and provider quotes. The model cannot supply markup or trigger payments.
+- With local Vite running and the tests dependencies installed, run `node tests/rovia-ui.mjs` for the mocked Edge UI checks. Set `BROWSER_CHANNEL` to another installed Chromium channel if needed.
+
 
 Plan a trip, compare dated inventory, approve reservations, and track confirmations. The React app combines a Gemini and LangGraph planner with an explicit traveler review step. Local reservations use simulated inventory, Razorpay Test Mode and Mailpit. Supplier links open external checkout. No airline tickets or hotel vouchers are issued here.
 

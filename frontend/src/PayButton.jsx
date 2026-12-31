@@ -126,7 +126,7 @@ export default function PayButton({ traveler, gatewayUrl, token, booking, onBook
           order_id: order.razorpayOrderId,
           amount: Math.round(order.payment.amountInr * 100),
           currency: "INR",
-          name: "Travel Planner",
+          name: "Rovia",
           theme: { color: "#ad4729" },
           ...(traveler && { prefill: traveler }),
           description: `${booking.itemType === "HOTEL" ? "Hotel" : "Flight"} reservation`,

@@ -1,3 +1,4 @@
+import {presentation,selectStay} from "./presentation.js";
 import {openPlanStore} from "./planStore.js";
 import { registerTools } from "./tools.js";
 import { randomUUID } from "node:crypto";
@@ -30,6 +31,7 @@ const tripSchema = z.object({
   interests: z.string().max(600).default(""),
 });
 const requestSchema = z.object({
+  stayId:z.string().min(1).max(4096).optional(),
   message: z.string().trim().min(1).max(2000), trip: tripSchema.optional(),
   id: z.uuid().optional(), revision: z.uuid().optional(), day: z.iso.date().optional(), refresh: z.boolean().optional(),
 });
@@ -44,7 +46,7 @@ async function ask(system, context, name) {
 
 async function understand(message, previous) {
   const raw = await ask(`Extract a trip as JSON only, using the previous trip for omitted fields.
-Fields: from and to (city names), checkIn and checkOut (YYYY-MM-DD), adults (1 to 4),
+Choose a view for the most relevant interactive panel (Days, Flights, Stays, Budget, Map, Weather or Review). Default to Days. Include this as the JSON field view.\nFields: from and to (city names), checkIn and checkOut (YYYY-MM-DD), adults (1 to 4),
 mode (compare, fly or train), budget (total INR, 0 unspecified), daily (group daily allowance in INR, 0 unspecified),
 railBudget (user supplied round-trip rail fare for the group, 0 unspecified),
 interests (string). Preserve existing preferences unless changed. Today is ${todayInIndia()}.
@@ -95,17 +97,19 @@ export async function registerLive(app) {
     if(!model) return res.status(503).json({error:"Trip planning is temporarily unavailable. Your saved itineraries are still available."});
     const parsed = requestSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Check your dates, traveler count and budget." });
-    const { message, id, revision, day, refresh } = parsed.data;
+    const { message, id, revision, day, refresh, stayId } = parsed.data;
     const owner = req.user.id;
     const old = id && await readPlan(owner, id);
     if (id && !old) return res.status(404).json({ error: "Plan unavailable." });
     if (old && old.revision !== revision) return res.status(409).json({ error: "Reopen the latest version of this plan." });
     try {
       const previous = old?.inventory;
-      const editDate = day ?? old?.schedule.find((d,i) =>
+      const stay=stayId && selectStay(old,stayId);
+      if(stayId && (!stay || day || refresh || parsed.data.trip)) return res.status(400).json({error:"Select a stay from this itinerary."});
+      const editDate = stay ? undefined : day ?? old?.schedule.find((d,i) =>
         new RegExp("\\bday\\s*" + (i+1) + "\\b", "i").test(message))?.date;
       if (day && !old?.schedule.some(d => d.date === day)) return res.status(400).json({ error: "Choose a day from your plan." });
-      const raw = editDate || refresh ? previous : parsed.data.trip ?? await understand(message, previous);
+      const raw = stay || editDate || refresh ? previous : parsed.data.trip ?? await understand(message, previous);
       const valid = tripSchema.safeParse(raw);
       if (!valid.success) return res.status(400).json({ error: "Please include the departure city, destination and both travel dates." });
       const trip = valid.data;
@@ -115,7 +119,7 @@ export async function registerLive(app) {
       }
       const same = previous && ["from","to","checkIn","checkOut","adults","mode"].every(k => trip[k] === previous[k]);
       const data = same && !refresh ? old.research : await research(trip);
-      const choice = editDate ? old.choice : choose(trip, data, same && old.choice, message);
+      const choice = editDate ? old.choice : choose(trip, data, same && old.choice, message,stayId);
       const text = await ask(instructions, { trip, editDate, message, preferences: await preferences(owner),
         evidence: evidence(data, choice), previousDays: same ? old.schedule : undefined,
         recentRequests: old?.messages.filter(m => m.author === "You").slice(-4) }, "build-live-itinerary");
@@ -129,7 +133,7 @@ export async function registerLive(app) {
       if (guide.schedule.length !== nights + 1) {
         return res.status(502).json({ error: "The planner returned an incomplete schedule. Try a shorter request or retry." });
       }
-      const plan = { ...guide, id: id ?? randomUUID(), revision: randomUUID(), inventory: trip, research: data, choice,
+      const plan = { ...guide, presentation:presentation(stay?{view:"Stays"}:raw,editDate,old,same), id: id ?? randomUUID(), revision: randomUUID(), inventory: trip, research: data, choice,
         messages: [...(old?.messages ?? []), { author: "You", text: message }, { author: "Planner", text: guide.reply }] };
       const title = trip.from + " → " + trip.to + " · " + trip.checkIn;
       const now = new Date().toISOString();

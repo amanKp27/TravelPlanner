@@ -1,3 +1,4 @@
+import {TrainFront,Plane,BedDouble,ArrowUpRight} from "lucide-react";
 import DayPlan from "./DayPlan";
 import { useEffect, useState } from "react";
 import { dateAfter } from "./travel";
@@ -97,15 +98,15 @@ export function Guide({ plan, gatewayUrl, token, revise, busy }) {
     {check?.text && <div className="surface"><p className="whitespace-pre-wrap">{check.text}</p>
       <div className="travel-links">{check.sources.map((source,i) => <a key={i} href={source.uri} target="_blank" rel="noreferrer">{source.title} ↗</a>)}</div>
     </div>}
-    {(!plan.research || inventory.mode !== "fly") && <div className="transport">
-      <strong>Train options</strong>
+    {(!plan.research || inventory.mode !== "fly") && <section className="provider-panel" aria-label="Travel options">
+      <h3>Travel options</h3>
       <p>{rail || "Check rail connections and transfers for your dates."}</p>
-      <div className="travel-links">
-        <a href={"https://www.google.com/search?q=trains+" + route} target="_blank" rel="noreferrer">Train schedules ↗</a>
-        <a href={"https://www.google.com/travel/flights?q=" + route} target="_blank" rel="noreferrer">Live flights ↗</a>
-        <a href={"https://www.booking.com/searchresults.html?ss=" + encodeURIComponent(to) + "&checkin=" + inventory.checkIn + "&checkout=" + inventory.checkOut} target="_blank" rel="noreferrer">Hotel availability ↗</a>
+      <div className="provider-links">
+        <a href={"https://www.google.com/search?q=trains+" + route} target="_blank" rel="noreferrer"><TrainFront/>Train schedules<ArrowUpRight/></a>
+        <a href={"https://www.google.com/travel/flights?q=" + route} target="_blank" rel="noreferrer"><Plane/>Live flights<ArrowUpRight/></a>
+        <a href={"https://www.booking.com/searchresults.html?ss=" + encodeURIComponent(to) + "&checkin=" + inventory.checkIn + "&checkout=" + inventory.checkOut} target="_blank" rel="noreferrer"><BedDouble/>Hotel availability<ArrowUpRight/></a>
       </div>
-    </div>}
+    </section>}
     {schedule.length !== expected && <p role="alert">The schedule covers {schedule.length} of {expected} days. Ask the planner to complete missing dates.</p>}
     {schedule.map((day,index)=><DayPlan key={day.date} day={day} index={index} destination={to}
       research={plan.research} hotel={plan.choice?.hotel} revise={revise} busy={busy}/>)}

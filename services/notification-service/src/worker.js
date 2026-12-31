@@ -88,7 +88,7 @@ async function deliver(pool, mailer, eventId) {
     if (!rows.length) throw new Error("Booking event or account email unavailable");
     const { payload, email } = rows[0];
     await mailer.sendMail({
-      from: "TravelPlanner <bookings@travelplanner.test>",
+      from: "Rovia <bookings@travelplanner.test>",
       to: { address: email, name: "" },
       messageId: "<" + eventId + "@travelplanner.test>",
       subject: "Booking confirmed " + payload.bookingId,

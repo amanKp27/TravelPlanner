@@ -1,3 +1,4 @@
+import {Plane,SlidersHorizontal} from "lucide-react";
 import { Currency } from "./Currency";
 import { RailCompare } from "./RailCompare";
 import { Watch } from "./TripTools.jsx";
@@ -57,11 +58,12 @@ function Offer({ convert, offer, trackable, criteria, selected, toggle, gatewayU
   }
   return <article className="offer">
     <div className="offer-body">
-      {offer.photo && <img className="hotel-photo" loading="lazy" alt={offer.name} src={offer.photo} onError={e => {e.currentTarget.hidden=true;}} />}
-      <div><h3>{offer.name}</h3>
+      {offer.photo && <img className="hotel-photo" loading="lazy" alt={offer.name} src={offer.photo} onError={e=>{const img=e.currentTarget;if(offer.thumbnail && img.src!==offer.thumbnail)img.src=offer.thumbnail;else img.hidden=true;}} />}
+      <div><h3>{!hotel && offer.logo && <img className="air-logo" alt="" src={offer.logo} loading="lazy" referrerPolicy="no-referrer" onError={e=>e.target.hidden=true}/>}{offer.name}</h3>
       {offer.rating && <p><strong>{offer.rating} / 5</strong> guest rating {offer.stars && " · " + offer.stars + " star"}</p>}
       {offer.nearby?.length > 0 && <p>Near {offer.nearby.slice(0,2).join(" · ")}</p>}
       {offer.amenities?.length > 0 && <p>{offer.amenities.slice(0,5).join(" · ")}</p>}
+      {offer.segments?.length>0 && <div className="flight-line"><strong>{offer.segments[0].origin}</strong><Plane size={18}/><strong>{offer.segments.at(-1).destination}</strong></div>}
       {offer.duration && <p>{Math.floor(offer.duration / 60)}h {offer.duration % 60}m · {offer.segments.length === 1 ? "Nonstop" : (offer.segments.length - 1) + " stop(s)"}</p>}
       {offer.address && <p>{offer.address}</p>}
       {offer.segments?.map((s,i) => <p key={i}>{s.number} · {s.origin} {s.departure.replace("T"," ")} → {s.destination} {s.arrival.replace("T"," ")}</p>)}
@@ -116,6 +118,10 @@ export function SupplierOffers({ gatewayUrl, data, hotel }) {
     const hour = Number(o.segments[0].departure.slice(11,13));
     return !filters.time || Math.floor(hour / 6) === Number(filters.time);
   });
+  if (filters.sort==="best") {
+    const score=o=>Number(o.amount)+(hotel ? (5-(o.rating || 0))*800 : (o.duration || 0)*3+(o.segments.length-1)*600);
+    rows.sort((a,b)=>score(a)-score(b));
+  }
   if (filters.sort === "fast") rows.sort((a,b) => a.duration - b.duration);
   if (filters.sort === "rating") rows.sort((a,b) => (b.rating || 0) - (a.rating || 0));
   if (filters.sort === "early") rows.sort((a,b) => a.segments[0].departure.localeCompare(b.segments[0].departure));
@@ -130,7 +136,9 @@ export function SupplierOffers({ gatewayUrl, data, hotel }) {
     {offers[0]?.currency==="INR" && <Currency onChange={setConvert}/>}
     {!hotel && criteria.origin && !criteria.returnDate && offers[0]?.currency==="INR" &&
       <RailCompare origin={criteria.origin} destination={criteria.destination} date={criteria.departure} flight={offers[0]} adults={adults}/>}
-    <div className="filters">
+    <div className="result-grid"><details className="filter-box" open={window.innerWidth>=1000}>
+      <summary><SlidersHorizontal size={18}/> Filters & sort</summary>
+      <div className="filters">
       {hotel ? <>
         <label>Guest rating<select {...filter("rating")}><option value="">Any rating</option><option value="3">3+</option><option value="4">4+</option><option value="4.5">4.5+</option></select></label>
         <label>Hotel or landmark<input {...filter("location")} placeholder="Name or nearby place" /></label>
@@ -140,12 +148,13 @@ export function SupplierOffers({ gatewayUrl, data, hotel }) {
         <label>Departure time<select {...filter("time")}><option value="">Any time</option>{["00–06","06–12","12–18","18–24"].map((label,i) => <option key={i} value={i}>{label}</option>)}</select></label>
       </>}
       <label>Max price {offers[0]?.currency}<input type="number" min="1" placeholder="Any price" {...filter("price")} /></label>
-      <label>Sort by<select {...filter("sort")}><option value="">Lowest price</option>
+      <label>Sort by<select {...filter("sort")}><option value="">Lowest price</option><option value="best">Recommended</option>
         {hotel ? <option value="rating">Guest rating</option> : <><option value="early">Earliest</option><option value="fast">Shortest</option></>}
       </select></label>
       <button className="back" onClick={() => setFilters({})}>Clear filters</button>
     </div>
-    <strong>{rows.length} of {offers.length} options</strong>
+    {filters.sort==="best" && <small>Balances price with {hotel?"rating":"duration and stops"}.</small>}</details>
+    <div className="result-list"><strong>{rows.length} of {offers.length} options</strong>
     {!offers.length && <p>No supplier offers for these dates. Try another date or destination.</p>}
     {offers.length > 0 && !rows.length && <p>Try a different filter or clear all filters.</p>}
     {data.mode === "serpapi" && criteria.destination && <Discovery gatewayUrl={gatewayUrl} destination={criteria.destination} hotels={hotel ? rows : undefined} />}
@@ -161,5 +170,6 @@ export function SupplierOffers({ gatewayUrl, data, hotel }) {
       {selected.length===1 && <p role="status">Select up to two more options to compare.</p>}
     </section>}
     {rows.map(offer => <Offer convert={convert} trackable={data.provider!=="searchapi" && data.mode==="serpapi" && !!criteria.destination && !returnLeg} key={(returnLeg ? "in" : "out") + offer.id} {...{ offer, gatewayUrl, hotel, criteria, selected, toggle }} roundTrip={!!criteria.returnDate} onReturn={changeLeg} />)}
+    </div></div>
   </section>;
 }

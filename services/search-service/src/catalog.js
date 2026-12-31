@@ -84,7 +84,7 @@ export async function ensureRoute(from, to, date) {
   const fare = Math.round((1350 + km * 3.3) / 50) * 50;
   const data = [8, 14, 21].map((hour, i) => ({
     id: ["sim", from.code, to.code, date, i].join("-"),
-    airline: "TravelPlanner Demo", flightNumber: "TP-" + (100 + Math.round(km) % 800 + i),
+    airline: "Rovia Demo", flightNumber: "TP-" + (100 + Math.round(km) % 800 + i),
     origin: from.code, destination: to.code, destinationCity: to.city,
     departureTime: new Date(midnight + hour * 3600000),
     arrivalTime: new Date(midnight + hour * 3600000 + minutes * 60000),

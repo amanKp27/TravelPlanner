@@ -1,10 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {noteDestination,popular} from "./src/trends.js";
 import {googleOffers} from "./src/duffel.js";
 import {providerPool} from "./src/providerPool.js";
 import {distance,optimize} from "../../frontend/src/route.js";
 import {readTicket} from "../../frontend/src/ticket.js";
 import {indianRail} from "../../frontend/src/rail.js";
+
+test("trends only include repeated featured city searches in the current window",()=>{
+  const query={kind:"flight",destination:"Goa, IN"};
+  for(let i=0;i<3;i++){
+    noteDestination({...query,destination:"other"},0);
+    noteDestination({...query,bookingToken:"x"},0);
+  }
+  assert.deepEqual(popular(0),[]);
+  for(let i=0;i<3;i++)noteDestination(query,0);
+  assert.deepEqual(popular(0),["Goa"]);
+  assert.deepEqual(popular(86400000),[]);
+});
 
 test("cache joins identical requests, isolates keys, expires and resets quotas at UTC midnight",async()=>{
   let now=0,calls=0;
