@@ -25,3 +25,14 @@
   .travel-mode button {padding:6px 16px;font-size:13px}
   .demo-strip {font-size:13px}
 }
+.tickets,.rail-panel,.route-builder {margin-block:1.25rem;overflow-wrap:anywhere}
+.tickets article,.tickets details,.route-preview {padding-block:1rem;border-top:1px solid var(--rule)}
+.tickets form {display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));margin-top:1rem}
+.tickets label,.tickets input,.tickets select,.rail-panel input {min-width:0;width:100%;max-width:100%}
+.tickets summary,.route-builder summary {cursor:pointer;color:var(--clay);font-weight:650;padding-block:.6rem}
+.rail-panel {min-width:0}
+.rail-panel .trip-tools,.route-builder .trip-tools {flex-wrap:wrap}
+.rail-panel .offer,.route-preview {margin-top:.8rem}
+.rail-panel .surface {display:grid;gap:.7rem}
+.route-builder .trip-tools {margin:1rem 0}
+.route-preview p,.tickets p {margin:.55rem 0}

@@ -11,6 +11,8 @@ const criteria = z.object({
   adults:z.coerce.number().int().min(1).max(9).optional(), amenity:z.string().max(10).optional()
 });
 const entry = z.discriminatedUnion("kind",[
+  z.object({kind:z.literal("ticket"),name:text,trip:text,category:z.enum(["Flight","Hotel","Train"]),
+    date:z.iso.date(),end:z.iso.date().optional(),suffix:z.string().regex(/^[a-zA-Z0-9]{0,4}$/).default("")}),
   z.object({kind:z.literal("destination"),name:text}),
   z.object({kind:z.literal("expense"),name:text,trip:text,category:z.enum(["Transport","Stay","Food","Activities","Other"]),date:z.iso.date(),amount}),
   z.object({kind:z.literal("watch"),name:text,query:criteria,amount,source:z.enum(["sandbox","serpapi"]),
@@ -48,8 +50,11 @@ export async function registerTools(app,db,readPlan) {
     if(!parsed.success) return res.status(400).json({error:"Check the name, dates and amount."});
     const data=parsed.data, owner=req.user.id;
     const all=await entries(owner);
+    if(data.kind==="ticket" && data.end && data.end<data.date) return res.status(400).json({error:"Check the end date."});
     if(data.kind!=="expense" && all.some(e=>e.kind===data.kind && (data.kind==="destination"
       ? e.name.toLowerCase()===data.name.toLowerCase()
+      : data.kind==="ticket" ? e.category===data.category && e.date===data.date && e.name===data.name &&
+        e.trip===data.trip && e.suffix===data.suffix
       : e.source===data.source && e.match===data.match && JSON.stringify(e.query)===JSON.stringify(data.query))))
       return res.status(409).json({error:"Already saved in My Trips."});
     const id=randomUUID();

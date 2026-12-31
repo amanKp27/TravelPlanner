@@ -4,6 +4,7 @@ import {
   Coffee, MapPin, Plane, PlaneLanding, PlaneTakeoff, Route, ShoppingBag,
   Thermometer, TrainFront, Trees, Utensils, Waves, X
 } from "lucide-react";
+import { RoutePreview } from "./RoutePreview";
 import {stopDetails} from "./stopDetails";
 import "./dayPlan.css";
 
@@ -56,6 +57,7 @@ export default function DayPlan({day,index,destination,research,hotel,revise,bus
   const {date,stops}=day;
   const forecast=research?.weather?.find(w=>w.date===date);
   const activities=stops.map(stop=>stopDetails(stop,destination,date,research,hotel));
+  const mapped=activities.filter(s=>s.coordinates);
   const locations=activities.map(s=>s.query);
   const directions=new URLSearchParams({api:"1",origin:locations[0],destination:locations.at(-1)});
   if(locations.length>2) directions.set("waypoints",locations.slice(1,-1).join("|"));
@@ -76,6 +78,11 @@ export default function DayPlan({day,index,destination,research,hotel,revise,bus
         <Route size={17}/>View route<ArrowUpRight size={15}/>
       </a>}
     </header>
+    {mapped.length>=2 && mapped.length<=11 && <details className="route-builder">
+      <summary>Preview a route for mapped stops</summary>
+      <p>Only mapped stops are included. This preview leaves your schedule unchanged.</p>
+      <RoutePreview points={mapped}/>
+    </details>}
     <ol className="activity-list">{activities.map((stop,i)=>
       <Activity key={stop.time+stop.place+i} stop={stop}/>)}</ol>
     {revise && <details className="edit-day">

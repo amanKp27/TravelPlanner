@@ -112,7 +112,7 @@ async function refreshPrice(entry,request,mutate) {
     if(row && (row.seatsAvailable ?? row.roomsAvailable)>0) price=row.priceInr ?? row.pricePerNightInr;
   } else {
     const data=await request("/search/supplier","POST",q).catch(()=>({}));
-    if(data.mode!=="serpapi")throw new Error("Live offers are temporarily unavailable.");
+    if(data.mode!=="serpapi" || data.provider==="searchapi")throw new Error("Live offers are temporarily unavailable.");
     const row=data.offers.find(o=>matchKey(o)===entry.match && !!o.nightly===nightly && o.currency==="INR");
     price=row?.amount;
   }

@@ -1,3 +1,4 @@
+import Tickets from "./Tickets";
 import { TravelMode, LiveTrips, DemoGate } from "./TravelMode";
 import { TripTools, TripNav, Journal } from "./TripTools.jsx";
 import { sections } from "./toolsContext";
@@ -113,7 +114,7 @@ export default function App() {
       <div hidden={page !== "search"}><Search demo={demo} key={destination?.key} initialDestination={destination?.name} supplierMode={supplierMode} gatewayUrl={gatewayUrl} onReview={review} active={page === "search"} /></div>
       {session && <div className="page" hidden={page !== "planner"}><TripChat demo={demo} key={plannerKey} userId={session.user.id} {...common} active={page === "planner"} onReview={review} /></div>}
       {trips && session && <div className="page"><h1>{batchId ? "Trip checkout" : bookingId ? "Booking details" : "My Trips"}</h1><TripNav page={bookingId || batchId?"trips":page}/>
-        {page==="trips" && !demo ? <LiveTrips {...common} open={openTrip}/> : page==="admin"?<Analytics/>:batchId || bookingId || page==="trips"?<MyBookings {...common} key={page} bookingId={bookingId} batchId={batchId}/>:
+        {page==="trips" && !demo ? <><LiveTrips {...common} open={openTrip}/><Tickets/></> : page==="admin"?<Analytics/>:batchId || bookingId || page==="trips"?<MyBookings {...common} key={page} bookingId={bookingId} batchId={batchId}/>:
           <Journal key={page} page={page} openDestination={name=>{setDestination({name,key:crypto.randomUUID()});location.hash="search";}}/>}</div>}
       {proposal && session && <PreparedTrip key={page} {...common} id={page.slice(9)} onReview={review}/>}
       {(page === "account" || gated) && <div className="page narrow"><h1>{proposal?"Review your trip":gated ? pages[trips ? "trips" : page] : "Your account"}</h1>

@@ -1,3 +1,5 @@
+import { Currency } from "./Currency";
+import { RailCompare } from "./RailCompare";
 import { Watch } from "./TripTools.jsx";
 import { useRef, useState } from "react";
 import { lookup } from "./supplier";
@@ -32,7 +34,7 @@ function HotelDetails({ offer, criteria }) {
   </>;
 }
 
-function Offer({ offer, trackable, criteria, selected, toggle, gatewayUrl, hotel, roundTrip, onReturn }) {
+function Offer({ convert, offer, trackable, criteria, selected, toggle, gatewayUrl, hotel, roundTrip, onReturn }) {
   const [details, setDetails] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,7 +74,7 @@ function Offer({ offer, trackable, criteria, selected, toggle, gatewayUrl, hotel
       {details?.length === 0 && <p>No rates available. Search again.</p>}
       {error && <p role="alert">{error}</p>}
     </div></div>
-    <div className="offer-price"><strong>{price(offer)}</strong><span>{offer.nightly ? "Per night" : hotel ? "From · full stay" : roundTrip ? "Round trip" : "One-way fare"}</span>
+    <div className="offer-price"><strong>{price(offer)}</strong>{convert && offer.currency==="INR" && <small>{convert(offer.amount)}</small>}<span>{offer.nightly ? "Per night" : hotel ? "From · full stay" : roundTrip ? "Round trip" : "One-way fare"}</span>
       {trackable && <Watch offer={offer} criteria={criteria}/>}
       {hotel && <HotelDetails offer={offer} criteria={criteria}/>}
       <label className="compare"><input type="checkbox" checked={selected.includes(offer)} disabled={selected.length>=3 && !selected.includes(offer)} onChange={()=>toggle(offer)}/> Compare</label>
@@ -83,6 +85,7 @@ function Offer({ offer, trackable, criteria, selected, toggle, gatewayUrl, hotel
 }
 
 export function SupplierOffers({ gatewayUrl, data, hotel }) {
+  const [convert,setConvert]=useState(null);
   const [returnLeg, setReturnLeg] = useState(null);
   const comparison = useRef(null);
   const [selected,setSelected] = useState([]);
@@ -122,7 +125,11 @@ export function SupplierOffers({ gatewayUrl, data, hotel }) {
       <p>Outbound · {returnLeg.outbound.segments.map(s => s.number + " " + s.departure).join(" → ")}</p>
       <button className="secondary" onClick={() => changeLeg(null)}>Change outbound</button>
     </div>}
-    <p role="status">{data.mode === "serpapi" ? "Google Travel" : "Live offers"} / Confirm prices with the provider · {adults} {adults === 1 ? "adult" : "adults"} · {hotel ? "1 room" : "Economy · Airport local times"}</p>
+    <p role="status">{data.provider==="searchapi" ? "Google Travel via SearchAPI" : data.mode==="serpapi" ? "Google Travel" : "Live offers"}{data.checkedAt && " · "+(data.cached?"Cached ":"Checked ")+new Date(data.checkedAt).toLocaleTimeString()} / Confirm prices with the provider · {adults} {adults === 1 ? "adult" : "adults"} · {hotel ? "1 room" : "Economy · Airport local times"}</p>
+    {data.provider==="searchapi" && criteria.returnDate && <p>Choose the return and confirm the round-trip price on Google Flights.</p>}
+    {offers[0]?.currency==="INR" && <Currency onChange={setConvert}/>}
+    {!hotel && criteria.origin && !criteria.returnDate && offers[0]?.currency==="INR" &&
+      <RailCompare origin={criteria.origin} destination={criteria.destination} date={criteria.departure} flight={offers[0]} adults={adults}/>}
     <div className="filters">
       {hotel ? <>
         <label>Guest rating<select {...filter("rating")}><option value="">Any rating</option><option value="3">3+</option><option value="4">4+</option><option value="4.5">4.5+</option></select></label>
@@ -146,13 +153,13 @@ export function SupplierOffers({ gatewayUrl, data, hotel }) {
     {selected.length>0 && <section ref={comparison} className="comparison" aria-label="Compare offers">
       {selected.map(o=><div className="surface" key={o.id}>
         <strong>{o.name}</strong>
-        <p>{price(o)} {o.nightly && "per night"}</p>
+        <p>{price(o)} {convert && o.currency==="INR" && convert(o.amount)} {o.nightly && "per night"}</p>
         {hotel ? <p>{o.rating && o.rating+"/5 "}{o.amenities?.join(", ")}</p> :
           <p>{o.segments[0].departure.replace("T"," ")} &middot; {o.duration} min &middot; {o.segments.length-1} stops</p>}
         <button className="back" onClick={()=>toggle(o)}>Remove</button>
       </div>)}
       {selected.length===1 && <p role="status">Select up to two more options to compare.</p>}
     </section>}
-    {rows.map(offer => <Offer trackable={data.mode==="serpapi" && !!criteria.destination && !returnLeg} key={(returnLeg ? "in" : "out") + offer.id} {...{ offer, gatewayUrl, hotel, criteria, selected, toggle }} roundTrip={!!criteria.returnDate} onReturn={changeLeg} />)}
+    {rows.map(offer => <Offer convert={convert} trackable={data.provider!=="searchapi" && data.mode==="serpapi" && !!criteria.destination && !returnLeg} key={(returnLeg ? "in" : "out") + offer.id} {...{ offer, gatewayUrl, hotel, criteria, selected, toggle }} roundTrip={!!criteria.returnDate} onReturn={changeLeg} />)}
   </section>;
 }

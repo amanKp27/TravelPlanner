@@ -7,7 +7,7 @@ async function supplier(query) {
     body: JSON.stringify(query), signal: AbortSignal.timeout(34000),
   });
   const data = await response.json();
-  if (!response.ok || data.mode !== "serpapi") throw new Error(data.error || "Live search unavailable");
+  if (!response.ok || !["serpapi","searchapi"].includes(data.mode)) throw new Error(data.error || "Live search unavailable");
   return data.offers.filter(o => !o.currency || o.currency === "INR").slice(0, 12);
 }
 

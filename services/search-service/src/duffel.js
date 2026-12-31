@@ -1,3 +1,5 @@
+import { pooled } from "./providerPool.js";
+import { backupSearch } from "./searchApi.js";
 import { readFile } from "node:fs/promises";
 import dotenv from "dotenv";
 import { z } from "zod";
@@ -9,7 +11,8 @@ const envFile = new URL("../.env", import.meta.url);
 async function credentials() {
   const config = dotenv.parse(await readFile(envFile).catch(() => ""));
   const key = config.SERPAPI_KEY || process.env.SERPAPI_KEY;
-  if (key) return { mode: "serpapi", token: key };
+  const backup = config.SEARCHAPI_KEY || process.env.SEARCHAPI_KEY;
+  if (key || backup) return { mode: key ? "serpapi" : "searchapi", token:key, backup };
   const token = config.DUFFEL_ACCESS_TOKEN ?? process.env.DUFFEL_ACCESS_TOKEN;
   const mode = token?.startsWith("duffel_test_") ? "test" : token?.startsWith("duffel_live_") ? "live" : "offline";
   return { token, mode };
@@ -81,6 +84,7 @@ const query = z.discriminatedUnion("kind", [
 ]);
 
 export async function searchDuffel(input, token) {
+  if (["train","places"].includes(input.kind)) throw new ProviderError(503,"SerpApi access required.");
   if (input.kind === "refresh") {
     return [flight(await request(token, "/air/offers/" + input.id, null, "GET"))];
   }
@@ -117,23 +121,41 @@ export async function searchDuffel(input, token) {
   return result.results.map(stay);
 }
 
+export async function googleOffers(input, token, backup) {
+  const canSwitch = backup && ["flight","hotel"].includes(input.kind) &&
+    !input.departureToken && !input.bookingToken && !input.amenity;
+  if (token) {
+    try {
+      const result = await pooled("serpapi",token,input,Number(process.env.SERPAPI_DAILY_LIMIT || 25),
+        ()=>searchSerpApi(input,token));
+      if (result.offers.length || !canSwitch) return result;
+    } catch (error) {
+      if (!canSwitch) throw error;
+    }
+  }
+  if (!canSwitch) throw new ProviderError(503,"This search requires SerpApi.");
+  return pooled("searchapi",backup,input,Number(process.env.SEARCHAPI_DAILY_LIMIT || 10),
+    ()=>searchSerpApi(input,params=>backupSearch(backup,params)));
+}
+
 export async function supplier(req, res) {
   res.set("Cache-Control", "no-store");
-  const { mode, token } = await credentials();
+  const { mode, token, backup } = await credentials();
   if (req.method === "GET") return res.json({ mode });
   if (mode === "offline") return res.status(503).json({ error: "Set SERPAPI_KEY in the search service to enable supplier results." });
   const parsed = query.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Check the search fields and dates." });
   try {
-    if (["train", "places"].includes(parsed.data.kind)) {
-      if (mode !== "serpapi") return res.status(503).json({ error: "SerpApi access required." });
-      return res.json({ mode, offers: await searchSerpApi(parsed.data, token) });
-    }
-    const offers = mode === "serpapi" ? await searchSerpApi(parsed.data, token) : await searchDuffel(parsed.data, token);
+    const result = ["serpapi","searchapi"].includes(mode)
+      ? await googleOffers(parsed.data,token,backup)
+      : {provider:mode, checkedAt:new Date().toISOString(),offers:await searchDuffel(parsed.data, token)};
+    if (["train","places"].includes(parsed.data.kind)) return res.json({mode,...result});
+    const { offers } = result;
     const sorted = offers.filter(o => o.id && o.amount != null && Number.isFinite(Number(o.amount)) && /^[A-Z]{3}$/.test(o.currency))
       .sort((a,b) => a.currency.localeCompare(b.currency) || Number(a.amount) - Number(b.amount));
-    res.json({ mode, offers: sorted.slice(0, 40) });
+    res.json({ mode, ...result, offers: sorted.slice(0, 40) });
   } catch (err) {
+    if (err.status===429) return res.status(429).json({error:err.message});
     if (err instanceof SearchError) return res.status(502).json({ error: err.message });
     if (err instanceof ProviderError) return res.status(err.status).json({ error: err.message });
     res.status(502).json({ error: "Could not retrieve supplier offers. Please try again." });

@@ -5,13 +5,15 @@ import { useState, useRef, useEffect, useContext } from "react";
 import { Tools } from "./toolsContext";
 import { CityField } from "./Guide";
 import { SupplierOffers } from "./SupplierOffers";
+import { indianRail } from "./rail";
+import { RailPanel, Credit } from "./RailCompare";
 import { lookup } from "./supplier";
 import { Discovery, RailResults } from "./Discovery";
 import { dateAfter, flightTime, money, hotelOffer, flightOffer, nights } from "./travel";
 
 export default function Search({ demo, initialDestination, gatewayUrl, onReview, active, supplierMode }) {
   const { observe } = useContext(Tools);
-  const supplier = !demo && ["serpapi","live"].includes(supplierMode);
+  const supplier = !demo && ["serpapi","searchapi","live"].includes(supplierMode);
   const [type, setType] = useState("Flights");
   const [roundTrip, setRoundTrip] = useState(false);
   const [departure, setDeparture] = useState(() => dateAfter(7));
@@ -62,15 +64,21 @@ export default function Search({ demo, initialDestination, gatewayUrl, onReview,
     setExplore(""); setBusy(true); setResult(null); setError("");
     try {
       if (train) {
+        const rail = await indianRail(origin,destination,departure).catch(()=>null);
+        if(request!==serial.current) return;
+        if(rail?.trains.length || rail?.hint) {
+          setResult({rail,departure});
+          return;
+        }
         const response = google ? await lookup(gatewayUrl, {kind:"train", origin, destination, departure}) : null;
-        if (request === serial.current) setResult({ destination, origin, route, routes: response?.offers ?? [] });
+        if (request === serial.current) setResult({ destination, origin, route, routes: response?.offers ?? [], issue:rail ? "No direct train found for this date." : "No schedule available. Try the station codes or check IRCTC." });
         return;
       }
       if (supplier) {
         const data = await lookup(gatewayUrl, criteria);
         if (request === serial.current) {
           setResult(data.offers.length ? { ...data, title, criteria } : external);
-          if (data.mode === "serpapi") observe(criteria,data.offers);
+          if (data.mode === "serpapi" && data.provider!=="searchapi") observe(criteria,data.offers);
         }
         return;
       }
@@ -82,7 +90,7 @@ export default function Search({ demo, initialDestination, gatewayUrl, onReview,
     } catch (err) {
       if (request === serial.current) {
         if (train) setResult({ destination, origin, route, routes: [], issue: "No live schedule available. Check the operator for this date." });
-        else if(!demo) setResult({...external,issue:"Live prices are unavailable here. Confirm your route and dates on the provider website."});
+        else if(!demo) setResult({...external,issue:err.message+" Live prices are unavailable here. Confirm your route and dates on the provider website."});
         else setError(err.message);
       }
     }
@@ -96,6 +104,7 @@ export default function Search({ demo, initialDestination, gatewayUrl, onReview,
       <div className="modes">{["Flights","Hotels","Trains"].map(value => { const Icon = modes[value]; return <button key={value} type="button"
         aria-pressed={value === type} onClick={() => switchType(value)}><Icon size={20}/>{value}</button>})}</div>
       <div className="inventory"><small>{train ? "Confirm schedules and tickets with the rail operator" : demo ? "Simulated prices and availability" : supplier ? "Live prices · Book with the provider" : "Search directly with travel providers"}</small></div>
+      {train && <p>Enter an Indian city or station code, such as NDLS or HWH. <Credit/></p>}
       <form ref={formRef} key={type} onSubmit={submit} className="search-fields" onChange={() => {
         serial.current++;
         setExplore("");
@@ -153,7 +162,7 @@ export default function Search({ demo, initialDestination, gatewayUrl, onReview,
       {explore && <Discovery key={explore} gatewayUrl={gatewayUrl} destination={explore} auto />}
     </section>}
     {result?.criteria && <div className="save-result"><Save name={result.criteria.destination}/></div>}
-    {result && train && <RailResults result={result} />}
+    {result && train && (result.rail ? <RailPanel rail={result.rail} date={result.departure}/> : <RailResults result={result}/>)}
     {result?.offers && <SupplierOffers data={result} hotel={hotel} gatewayUrl={gatewayUrl} />}
     {result?.external && <section className="results surface live-trips">
       <h2>{result.title}</h2>

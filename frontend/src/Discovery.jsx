@@ -1,12 +1,9 @@
 import { useEffect, lazy, Suspense, useState, useMemo, useCallback } from "react";
+import { RouteBuilder } from "./RoutePreview";
 import { lookup } from "./supplier";
 
+import VenueImage from "./VenueImage";
 const MapView = lazy(() => import("./MapView.jsx"));
-
-function Photo({ item }) {
-  return item.photo && <img src={item.photo} loading="lazy" alt={item.name}
-    onError={event => { event.currentTarget.hidden = true; }} />;
-}
 
 const empty = [];
 export function Discovery({ gatewayUrl, destination, hotels = empty, auto = false, initialPlaces = null }) {
@@ -39,6 +36,7 @@ export function Discovery({ gatewayUrl, destination, hotels = empty, auto = fals
     </div>
     {error && <p role="alert">{error}</p>}
     {places?.length === 0 && <p>No nearby sights found for this location.</p>}
+    {points.length >= 2 && <RouteBuilder points={points}/>}
     {points.length > 0 && <div className="geo">
       <Suspense fallback={<p role="status">Loading map...</p>}><MapView points={points} selected={selected} /></Suspense>
       <div className="map-list">
@@ -48,7 +46,7 @@ export function Discovery({ gatewayUrl, destination, hotels = empty, auto = fals
     </div>}
     {places?.length > 0 && <div className="sight-strip">
       {places.map(item => <article key={item.id}>
-        <Photo item={item} />
+        <VenueImage key={item.name} name={item.name} photo={item.photo}/>
         <div><strong>{item.name}</strong>
           <p>{[item.category, item.rating && item.rating + " / 5"].filter(Boolean).join(" · ")}</p>
           <p>{item.description || item.address}</p>
@@ -63,7 +61,7 @@ export function Discovery({ gatewayUrl, destination, hotels = empty, auto = fals
 export function RailResults({ result }) {
   return <section className="results">
     <h2>{result.route}</h2>
-    <p>Train-preferred transit · Departures from 6 am IST · Routes may include bus and walking connections.</p>
+    <p>Direct Indian Railways results unavailable. Showing train-preferred transit · Departures from 6 am IST · Routes may include bus and walking connections.</p>
     <div className="travel-links">
       <a href={"https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=" + encodeURIComponent(result.origin) + "&destination=" + encodeURIComponent(result.destination)} target="_blank" rel="noreferrer">Check routes ↗</a>
       <a href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noreferrer">Book on IRCTC ↗</a>

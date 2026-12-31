@@ -1,3 +1,4 @@
+import { RailCompare } from "./RailCompare";
 import { SharePlan } from "./Group";
 import { useEffect, useRef, useState } from "react";
 import { TripBrief, Guide } from "./Guide";
@@ -79,6 +80,10 @@ function Transport({ plan, gatewayUrl }) {
   const { research, choice, inventory } = plan;
   return <section className="transport">
     <h2>Travel options</h2>
+    <RailCompare key={plan.revision || plan.id} origin={inventory.from} destination={inventory.to} date={inventory.checkIn}
+      flight={research.outbound?.[0]} adults={inventory.adults}/>
+    <RailCompare origin={inventory.to} destination={inventory.from} date={inventory.checkOut}
+      flight={research.inbound?.[0]} adults={inventory.adults}/>
     <p>Prices are search quotes. Confirm availability and pay with the seller.</p>
     {[["Outbound",research.railOut],["Return",research.railBack]].map(([label,routes]) => routes && <div key={label} className="leg">
       <strong>{label} by rail and local transit</strong>

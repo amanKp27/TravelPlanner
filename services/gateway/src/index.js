@@ -40,6 +40,9 @@ app.use(
     }),
 );
 
+app.post("/search/supplier",rateLimit({windowMs:60000,limit:12,standardHeaders:true,legacyHeaders:false,
+  message:{error:"Too many searches. Try again in a minute."}}));
+
 app.get("/health",(_req,res) => {
     res.json({status : "ok",service : "gateway"});
 });

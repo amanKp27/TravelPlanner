@@ -108,7 +108,23 @@ The first command generates shared signing and service credentials and writes th
 
 Set `SERPAPI_KEY` in the private `services/search-service/.env` file and refresh the browser. SerpApi takes priority when both providers are configured. Search supports one-way and round-trip flights for up to nine adults and single-room hotel searches for up to four adults. Select an outbound flight to see return options. Fares are in INR. Complete payment on the seller's website. External bookings are managed by that seller.
 
-Choosing a return flight, checking sellers, searching transit, and loading attraction photos can each use a provider search. Flight and hotel result filters run locally, while changing the requested hotel amenity requires another search. Train results are transit directions with a preference for rail starting at 06:00 IST. Check seat availability and ticket prices with the operator. Hotel and attraction coordinates appear on an interactive OpenStreetMap map.
+Choosing a return flight, checking sellers, searching transit, and loading attractions can each use a provider search. Result filters run locally, while changing the hotel amenity requires another search.
+
+## Live search and external reservations
+
+- Optionally set `SEARCHAPI_KEY` in the search service's private environment for [flight](https://www.searchapi.io/docs/google-flights-api) and [hotel](https://www.searchapi.io/docs/google-hotels-api) searches when SerpApi is unavailable or returns no results. The backup hands off to the seller or Google Travel. SerpApi seller tokens, return selection, amenity filters and price alerts stay with SerpApi. Never put supplier keys in frontend variables.
+- The gateway limits direct supplier searches to 12 per IP per minute. The search process combines concurrent identical requests and reuses successful initial results for five minutes. `SERPAPI_DAILY_LIMIT` and `SEARCHAPI_DAILY_LIMIT` default to 25 and 10 attempts per UTC day. Set either to 0 to disable calls. The counters reset on restart and are independent per process. Check provider dashboards for actual remaining credits.
+- In Trains, enter Mumbai and Goa or use station codes. [Train data by Loko](https://loko.devh.in/docs/trains-between-stations) loads from the browser after a user action. Check nearby boarding stations and use IRCTC for seats, fares and tickets. Same-day results offer status checks. The AI service keeps using train-preferred transit directions, also available as a fallback when direct schedules are unavailable.
+- Compare one-way INR flight results with train times and enter the total rail fare from IRCTC. Optional [Frankfurter](https://frankfurter.dev/) conversions are indicative. Filters and checkout amounts retain their original currency.
+- In Explore, select two to five mapped venues to preview a shorter route. The itinerary also offers previews for mapped stops. These use straight-line distances, preserve endpoints and leave saved times untouched. Check road travel times in Maps. Missing attraction photos can be looked up on Wikipedia.
+- Under Live → My Trips → External reservations, import one calendar event (.ics) or a labeled .txt file up to 250 KB. Review local dates, particularly UTC calendar times. Only reviewed fields and up to four reference characters are stored privately. Imported records do not verify or change supplier bookings. Example text file
+
+```text
+Flight: Example Air 123
+Route: Mumbai to Goa
+Date: 2030-01-02
+Reference: ABC1234
+```
 
 ## Optional Duffel flight and hotel search
 

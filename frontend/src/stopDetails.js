@@ -70,7 +70,7 @@ export function stopDetails(stop, destination, date, research, chosenHotel) {
     category==="Rail" ? "Train times" : "Hours & tickets";
   const keywords=airport ? "official airport information" : category==="Stay" ? "official hotel" :
     category==="Rail" ? "train timetable" : "official opening hours tickets";
-  return {...stop,category,asset,query,info,photo:hotel?.photo || hotel?.gallery?.[0] || venue?.photo,
+  return {...stop,category,asset,query,info,coordinates:hotel?.coordinates ?? venue?.coordinates,photo:hotel?.photo || hotel?.gallery?.[0] || venue?.photo,
     hours:typeof hours==="string"?hours:null,
     mapUrl:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(query),
     infoUrl:"https://www.google.com/search?q="+encodeURIComponent(query+" "+keywords+" "+date)};

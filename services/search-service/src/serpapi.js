@@ -8,9 +8,10 @@ function externalLink(value) {
 }
 
 async function search(key, params) {
+  if (typeof key === "function") return key(params);
   const url = new URL("https://serpapi.com/search.json");
   url.search = new URLSearchParams({ hl: "en", gl: "in", ...params, api_key: key });
-  const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(30000) });
+  const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(18000) });
   if (!response.ok) {
     const messages = {
       401: "SerpApi rejected the API key.",
@@ -117,7 +118,7 @@ export async function searchSerpApi(input, key) {
     });
   }
   const link = externalLink(result.search_metadata?.google_flights_url) ??
-    "https://www.google.com/travel/flights?q=" + encodeURIComponent(from.code + " to " + to.code + " " + input.departure);
+    "https://www.google.com/travel/flights?q=" + encodeURIComponent(from.code + " to " + to.code + " " + input.departure + (input.returnDate ? " return " + input.returnDate : "") + " for " + travelers.adults + " adults");
   return [...(result.best_flights ?? []), ...(result.other_flights ?? [])].map((option, i) => ({
     id: String(i), name: option.flights[0].airline, amount: option.price, currency: "INR", link,
     duration: option.total_duration,
