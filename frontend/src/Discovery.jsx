@@ -1,4 +1,5 @@
 import { useEffect, lazy, Suspense, useState, useMemo, useCallback } from "react";
+import {Plus} from "lucide-react";
 import { RouteBuilder } from "./RoutePreview";
 import { lookup } from "./supplier";
 
@@ -43,7 +44,7 @@ function fallbackFor(gatewayUrl, destination) {
   }
   return pending.get(key);
 }
-export function Discovery({ gatewayUrl, destination, hotels = empty, auto = false, initialPlaces = null }) {
+export function Discovery({ gatewayUrl, destination, hotels = empty, auto = false, add, initialPlaces = null }) {
   const [places, setPlaces] = useState(initialPlaces);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -79,7 +80,7 @@ export function Discovery({ gatewayUrl, destination, hotels = empty, auto = fals
     .filter(mapped), [hotels, places, nearbyPlaces]);
   return <section className="explore">
     <div className="trip-tools">
-      <h3>Explore {destination}</h3>
+      <h3>{add?"Sights & routes":"Explore "+destination}</h3>
       {!places && <button className="secondary" disabled={busy} onClick={explore}>
         {busy ? "Finding places…" : "Show photos and attractions"}
       </button>}
@@ -100,25 +101,27 @@ export function Discovery({ gatewayUrl, destination, hotels = empty, auto = fals
         {points.map(item => <button key={item.id} onClick={() => setSelected(item)}>{item.name}</button>)}
       </div>
     </div>}
-    {nearbyPlaces?.[0]?.article && <div className="sight-strip">
-      {nearbyPlaces.map(item => <article key={item.id}>
-        <VenueImage name={item.name}/>
-        <div><strong>{item.name}</strong>
-          <a className="back" href={item.article} target="_blank" rel="noreferrer">Wikipedia ↗</a>
+    {nearbyPlaces?.[0]?.article && <SightCards items={nearbyPlaces} destination={destination} add={add}/>}
+    {places?.length > 0 && <SightCards items={places} destination={destination} add={add}/>}
+  </section>;
+}
+
+function SightCards({items,destination,add}){
+  return <section className="sight-strip" aria-label="Nearby places">
+    {items.map(item=><article key={item.id}>
+      <div className="sight-image"><VenueImage key={item.name} name={item.name} photo={item.photo}/></div>
+      <div className="sight-copy">
+        <strong>{item.name}</strong>
+        {(item.category||item.rating) && <small>{[item.category,item.rating && "★ "+item.rating+" / 5"].filter(Boolean).join(" · ")}</small>}
+        {(item.description||item.address) && <p>{item.description || item.address}</p>}
+        <div className="sight-links">
+          <a className="back" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(item.name+" "+destination)} target="_blank" rel="noreferrer">Directions ↗</a>
+          {item.website && <a className="back" href={item.website} target="_blank" rel="noreferrer">Website ↗</a>}
+          {item.article && <a className="back" href={item.article} target="_blank" rel="noreferrer">Wikipedia ↗</a>}
         </div>
-      </article>)}
-    </div>}
-    {places?.length > 0 && <div className="sight-strip">
-      {places.map(item => <article key={item.id}>
-        <VenueImage key={item.name} name={item.name} photo={item.photo}/>
-        <div><strong>{item.name}</strong>
-          <p>{[item.category, item.rating && item.rating + " / 5"].filter(Boolean).join(" · ")}</p>
-          <p>{item.description || item.address}</p>
-          <a className="back" href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(item.name + " " + destination)} target="_blank" rel="noreferrer">Directions ↗</a>
-          {item.website && <a className="back" href={item.website} target="_blank" rel="noreferrer"> Website ↗</a>}
-        </div>
-      </article>)}
-    </div>}
+        {add && <button className="secondary" onClick={()=>add({city:destination,place:item.name})}><Plus size={16}/>Add to itinerary</button>}
+      </div>
+    </article>)}
   </section>;
 }
 

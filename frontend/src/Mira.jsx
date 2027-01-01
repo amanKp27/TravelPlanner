@@ -45,15 +45,16 @@ export function Mira({plan,send,busy,gatewayUrl,view,setView}){
         {schedule.map((d,i)=><option key={d.date} value={i}>Day {i+1} · {d.date}</option>)}</select></label>
         {date && <DayPlan day={date} index={day} destination={t.to} hotel={c.hotel} research={r} revise={send} busy={busy}/>}</>}
       {view==="Flights" && <><div className="picks">{["outbound","inbound"].map(l=><button key={l} aria-pressed={leg===l} onClick={()=>setLeg(l)}>{l==="outbound"?"Outbound":"Return"}</button>)}</div>
-        <SupplierOffers key={leg} gatewayUrl={gatewayUrl} data={{mode:"serpapi",title:leg==="outbound"?t.to:t.from,criteria:{adults:t.adults},offers:flights}}/></>}
-      {view==="Stays" && <><p>{hotelNights} {hotelNights===1?"night":"nights"} · {t.adults} {t.adults===1?"traveler":"travelers"} · choose a stay to revise the itinerary</p>
-        {!hotels.length && <p>No priced stays available. Try refreshing prices.</p>}
+        <SupplierOffers key={leg} gatewayUrl={gatewayUrl} data={{mode:"serpapi",title:leg==="outbound"?t.to:t.from,criteria:{adults:t.adults,childAges:t.childAges?.join(',')},offers:flights}}/></>}
+      {view==="Stays" && <><p>{hotelNights} {hotelNights===1?"night":"nights"} · {t.adults+(t.childAges?.length||0)} {t.adults===1&&!t.childAges?.length?"traveler":"travelers"} · choose a stay to revise the itinerary</p>
+        {hotels[0]?.rooms>1 && <p>Estimates combine {hotels[0].rooms} separate room quotes. Confirm all rooms and prices together with the hotel.</p>}
+        {!hotels.length && <p>{t.adults+(t.childAges?.length||0)>4?"No matching quotes for the whole group. Check room availability directly with a hotel.":"No priced stays available. Try refreshing prices."}</p>}
         <div className="stay-reel">{hotels.map(h=><article key={h.id}>
           {h.photo && <img loading="lazy" src={h.photo} alt="" onError={e=>{if(h.thumbnail && e.target.src!==h.thumbnail)e.target.src=h.thumbnail;else e.target.hidden=true;}}/>}
           <h3>{h.name}</h3><p>{money(Number(h.amount)*(h.nightly?hotelNights:1))} total {h.rating && " · "+h.rating+"/5"}</p>
           <button className="secondary" disabled={busy || h.id===c.hotel?.id} onClick={()=>send("Use "+h.name+" for this trip.",{stayId:h.id})}>{h.id===c.hotel?.id?"Selected":"Choose stay"}</button>
         </article>)}</div></>}
-      {view==="Review" && <><h3>Review before booking</h3><p>{t.checkIn} → {t.checkOut} · {t.adults} {t.adults===1?"traveler":"travelers"}</p>
+      {view==="Review" && <><h3>Review before booking</h3><p>{t.checkIn} → {t.checkOut} · {t.adults+(t.childAges?.length||0)} {t.adults===1&&!t.childAges?.length?"traveler":"travelers"}</p>
         <p>Confirm details and pay with each provider. Nothing is booked yet.</p>
         <TripRows choice={c}/>
         {c.byTrain && <a className="back" href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noreferrer">Check IRCTC ↗</a>}

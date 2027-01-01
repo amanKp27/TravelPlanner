@@ -72,20 +72,22 @@ function stay(result) {
 }
 
 const place = z.string().trim().min(1).max(120);
+const childAges=z.string().regex(/^(?:[2-9]|1[01])(?:,(?:[2-9]|1[01])){0,7}$/).optional();
 const adults = z.coerce.number().int().min(1).max(9).default(1);
 const token = z.string().min(1).max(12000).optional();
 const query = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("flight"), origin: place, destination: place, departure: z.iso.date(),
-    returnDate: z.iso.date().optional(), adults, bookingToken: token, departureToken: token }),
-  z.object({ kind: z.literal("hotel"), destination: place, checkIn: z.iso.date(), checkOut: z.iso.date(), adults,
+    returnDate: z.iso.date().optional(), adults, childAges, bookingToken: token, departureToken: token }),
+  z.object({ kind: z.literal("hotel"), destination: place, checkIn: z.iso.date(), checkOut: z.iso.date(), adults, childAges,
     amenity: z.enum(["3","6","7","10","19","35"]).optional() }),
   z.object({ kind: z.literal("train"), origin: place, destination: place, departure: z.iso.date() }),
   z.object({ kind: z.literal("places"), destination: place }),
+  z.object({ kind: z.literal("reviews"), placeId:z.string().regex(/^[A-Za-z0-9_-]{10,256}$/) }),
   z.object({ kind: z.enum(["rates", "refresh"]), id: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/) }),
 ]);
 
 export async function searchDuffel(input, token) {
-  if (["train","places"].includes(input.kind)) throw new ProviderError(503,"SerpApi access required.");
+  if (["train","places","reviews"].includes(input.kind)) throw new ProviderError(503,"SerpApi access required.");
   if (input.kind === "refresh") {
     return [flight(await request(token, "/air/offers/" + input.id, null, "GET"))];
   }
@@ -123,7 +125,7 @@ export async function searchDuffel(input, token) {
 }
 
 export async function googleOffers(input, token, backup) {
-  const canSwitch = backup && ["flight","hotel"].includes(input.kind) &&
+  const canSwitch = !input.childAges && backup && ["flight","hotel"].includes(input.kind) &&
     !input.departureToken && !input.bookingToken && !input.amenity;
   if (token) {
     try {
@@ -145,12 +147,19 @@ export async function supplier(req, res) {
   if (req.method === "GET") return res.json({ mode });
   if (mode === "offline") return res.status(503).json({ error: "Set SERPAPI_KEY in the search service to enable supplier results." });
   const parsed = query.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Check the search fields and dates." });
+  if(parsed.success && parsed.data.adults){
+    const total=parsed.data.adults+(parsed.data.childAges?.split(",").length||0);
+    const limit=parsed.data.kind==="hotel"?4:9;
+    const groupSupported=mode==="serpapi" || (mode==="searchapi" && !parsed.data.childAges);
+    if(total>(groupSupported?limit:1))
+      return res.status(400).json({error:"This provider cannot quote that group."});
+  }
+  if (!parsed.success)  return res.status(400).json({ error: "Check the search fields and dates." });
   try {
     const result = ["serpapi","searchapi"].includes(mode)
       ? await googleOffers(parsed.data,token,backup)
       : {provider:mode, checkedAt:new Date().toISOString(),offers:await searchDuffel(parsed.data, token)};
-    if (["train","places"].includes(parsed.data.kind)) return res.json({mode,...result});
+    if (["train","places","reviews"].includes(parsed.data.kind)) return res.json({mode,...result});
     const { offers } = result;
     const sorted = offers.filter(o => o.id && o.amount != null && Number.isFinite(Number(o.amount)) && /^[A-Z]{3}$/.test(o.currency))
       .sort((a,b) => a.currency.localeCompare(b.currency) || Number(a.amount) - Number(b.amount));

@@ -25,7 +25,7 @@ function HotelDetails({ offer, criteria }) {
       <a className="back" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(location)} target="_blank" rel="noreferrer">View on map</a>
       <dl className="breakdown">
         <div><dt>Stay</dt><dd>{criteria.checkIn} to {criteria.checkOut}</dd></div>
-        <div><dt>1 room</dt><dd>{Number(criteria.adults || 1)} {Number(criteria.adults || 1) === 1 ? "adult" : "adults"}</dd></div>
+        <div><dt>1 room</dt><dd>{Number(criteria.adults || 1)} {Number(criteria.adults || 1) === 1 ? "adult" : "adults"}{criteria.childAges && " · Children aged "+criteria.childAges}</dd></div>
         {offer.rating && <div><dt>Guest rating</dt><dd>{offer.rating}/5</dd></div>}
         {offer.amenities?.length>0 && <div className="amenities"><dt>Amenities</dt><dd>{offer.amenities.join(", ")}</dd></div>}
         <div><dt>{offer.nightly ? "Per night" : "Full stay"}</dt><dd>{price(offer)}</dd></div>
@@ -131,7 +131,7 @@ export function SupplierOffers({ gatewayUrl, data, hotel }) {
       <p>Outbound · {returnLeg.outbound.segments.map(s => s.number + " " + s.departure).join(" → ")}</p>
       <button className="secondary" onClick={() => changeLeg(null)}>Change outbound</button>
     </div>}
-    <p role="status">{data.provider==="searchapi" ? "Google Travel via SearchAPI" : data.mode==="serpapi" ? "Google Travel" : "Live offers"}{data.checkedAt && " · "+(data.cached?"Cached ":"Checked ")+new Date(data.checkedAt).toLocaleTimeString()} / Confirm prices with the provider · {adults} {adults === 1 ? "adult" : "adults"} · {hotel ? "1 room" : "Economy · Airport local times"}</p>
+    <p role="status">{data.provider==="searchapi" ? "Google Travel via SearchAPI" : data.mode==="serpapi" ? "Google Travel" : "Live offers"}{data.checkedAt && " · "+(data.cached?"Cached ":"Checked ")+new Date(data.checkedAt).toLocaleTimeString()} / Confirm prices with the provider · {adults} {adults === 1 ? "adult" : "adults"}{criteria.childAges && " · Children aged "+criteria.childAges} · {hotel ? "1 room" : "Economy · Airport local times"}</p>
     {data.provider==="searchapi" && criteria.returnDate && <p>Choose the return and confirm the round-trip price on Google Flights.</p>}
     {offers[0]?.currency==="INR" && <Currency onChange={setConvert}/>}
     {!hotel && criteria.origin && !criteria.returnDate && offers[0]?.currency==="INR" &&

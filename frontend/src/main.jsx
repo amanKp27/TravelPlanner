@@ -8,6 +8,7 @@ import './theme.css'
 import {Soundtrack} from './Soundtrack.jsx'
 import App from './App.jsx'
 import './rovia.css'
+import './updates.css'
 document.documentElement.dataset.theme=localStorage.getItem("rovia.theme") || "light"
 
 createRoot(document.getElementById('root')).render(

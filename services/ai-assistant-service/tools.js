@@ -8,7 +8,7 @@ const criteria = z.object({
   kind:z.enum(["hotel","flight"]), destination:text, origin:text.optional(),
   departure:z.iso.date().optional(), returnDate:z.iso.date().optional(),
   checkIn:z.iso.date().optional(), checkOut:z.iso.date().optional(),
-  adults:z.coerce.number().int().min(1).max(9).optional(), amenity:z.string().max(10).optional()
+  childAges:z.string().max(24).optional(), adults:z.coerce.number().int().min(1).max(9).optional(), amenity:z.string().max(10).optional()
 });
 const entry = z.discriminatedUnion("kind",[
   z.object({kind:z.literal("ticket"),name:text,trip:text,category:z.enum(["Flight","Hotel","Train"]),
@@ -29,6 +29,8 @@ export function snapshot(plan) {
       ({number,origin,destination,departure,arrival})))};
 }
 
+import {registerCommunity} from "./community.js";
+
 export async function registerTools(app,db,readPlan) {
   await db.exec(`
     CREATE TABLE IF NOT EXISTS journal(id TEXT PRIMARY KEY, owner TEXT NOT NULL, value TEXT NOT NULL);
@@ -38,12 +40,20 @@ export async function registerTools(app,db,readPlan) {
     CREATE TABLE IF NOT EXISTS votes(idea TEXT REFERENCES ideas(id) ON DELETE CASCADE,voter TEXT,PRIMARY KEY(idea,voter));
     ${db.postgres ? "ALTER TABLE journal ADD COLUMN IF NOT EXISTS rowid BIGSERIAL; ALTER TABLE ideas ADD COLUMN IF NOT EXISTS rowid BIGSERIAL;" : "PRAGMA foreign_keys=ON;"}
   `);
+  await registerCommunity(app,db);
   const entries=async owner=>(await db.prepare("SELECT * FROM journal WHERE owner=? ORDER BY rowid DESC").all(owner))
     .map(row=>({id:row.id,...JSON.parse(row.value)}));
   app.get(root,requireAuth,async(req,res)=>{
     const owner=req.user.id;
     const shares=await db.prepare("SELECT code,plan,title FROM shares JOIN plans ON plans.id=shares.plan WHERE shares.owner=?").all(owner);
-    res.json({entries:await entries(owner),shares});
+    const groups=await db.prepare(`SELECT s.code,s.plan,s.owner,s.value FROM shares s
+      WHERE (s.owner=? AND NOT EXISTS (SELECT 1 FROM plans p WHERE p.id=s.plan)) OR
+        (s.owner<>? AND EXISTS(SELECT 1 FROM participants p WHERE p.code=s.code AND p.account=?))`).all(owner,owner,owner);
+    const boards=groups.map(g=>{
+      const plan=JSON.parse(g.value);
+      return {code:g.code,title:plan.title||[plan.from,plan.to].join(" → "),...(g.owner===owner?{plan:g.plan,standalone:true}:{})};
+    });
+    res.json({entries:await entries(owner),shares,boards});
   });
   app.post(root,requireAuth,async(req,res)=>{
     const parsed=entry.safeParse(req.body);
@@ -78,6 +88,18 @@ export async function registerTools(app,db,readPlan) {
     }
     await db.prepare("UPDATE journal SET value=? WHERE id=? AND owner=?").run(JSON.stringify(row),row.id,req.user.id);
     res.json(row);
+  });
+  app.post(root+"/boards",requireAuth,async(req,res)=>{
+    const title=text.safeParse(req.body?.title);
+    if(!title.success)return res.status(400).json({error:"Name your group first."});
+    const code=randomUUID();
+    await db.prepare("INSERT INTO shares VALUES(?,?,?,?)").run(code,req.user.id,"board-"+code,JSON.stringify({title:title.data}));
+    res.status(201).json({code});
+  });
+  app.delete("/assistant/plans/:id",requireAuth,async(req,res)=>{
+    const result=await db.prepare("DELETE FROM plans WHERE owner=? AND id=?").run(req.user.id,req.params.id);
+    if(!result.changes)return res.status(404).json({error:"Plan unavailable."});
+    res.json({removed:true});
   });
   app.put(root+"/shares/:id",requireAuth,async(req,res)=>{
     const plan=await readPlan(req.user.id,req.params.id);

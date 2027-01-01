@@ -32,17 +32,50 @@ async function forecast(target, dates) {
   })).filter(d => d.date >= dates.checkIn && d.date <= dates.checkOut && d.high != null);
 }
 
+// Price each distinct occupancy once. Separate quotes cannot guarantee simultaneous availability.
+export async function groupStays(trip,lookup=supplier){
+  const {to,checkIn,checkOut,adults,childAges=[]}=trip;
+  const count=Math.ceil((adults+childAges.length)/4);
+  if(adults<count)return [];
+  const rooms=Array.from({length:count},(_,i)=>({
+    adults:Math.floor(adults/count)+Number(i<adults%count),ages:[]
+  }));
+  for(const age of childAges){
+    const room=rooms.reduce((a,b)=>a.adults+a.ages.length<=b.adults+b.ages.length?a:b);
+    room.ages.push(age);
+  }
+  const searches=new Map();
+  const rates=await Promise.all(rooms.map(room=>{
+    const key=JSON.stringify(room);
+    if(!searches.has(key))searches.set(key,lookup({kind:"hotel",destination:to,checkIn,checkOut,adults:room.adults,
+      ...(room.ages.length?{childAges:room.ages.join(",")}:{})}));
+    return searches.get(key);
+  }));
+  if(count===1)return rates[0];
+  const nights=stayNights(checkIn,checkOut);
+  return rates[0].flatMap(first=>{
+    const quotes=rates.map(list=>list===rates[0]?first:list.find(h=>h.name===first.name &&
+      ((h.id===first.id && !/^\d+$/.test(first.id)) ||
+       (h.address && h.address===first.address) ||
+       (h.coordinates?.length===2 && String(h.coordinates)===String(first.coordinates)))));
+    if(quotes.some(h=>!h || !(Number(h.amount)>0)))return [];
+    const amount=quotes.reduce((sum,h)=>sum+Number(h.amount)*(h.nightly?nights:1),0);
+    return [{...first,amount,nightly:false,rooms:count}];
+  });
+}
+
 export async function research(trip) {
   const { from, to, checkIn, checkOut, mode, adults } = trip;
+  const guests=trip.childAges?.length?{adults,childAges:trip.childAges.join(",")}:{adults};
   const [origin, destination] = await Promise.all([location(from), location(to)]);
   const queries = {
-    hotels: supplier({ kind: "hotel", destination: to, checkIn, checkOut, adults }),
+    hotels: groupStays(trip),
     places: supplier({ kind: "places", destination: to }),
     weather: forecast(destination, trip),
   };
   if (mode !== "train") {
-    queries.outbound = supplier({ kind: "flight", origin: from, destination: to, departure: checkIn, adults });
-    queries.inbound = supplier({ kind: "flight", origin: to, destination: from, departure: checkOut, adults });
+    queries.outbound = supplier({ kind: "flight", origin: from, destination: to, departure: checkIn, ...guests });
+    queries.inbound = supplier({ kind: "flight", origin: to, destination: from, departure: checkOut, ...guests });
   }
   if (mode !== "fly") {
     queries.railOut = supplier({ kind: "train", origin: origin.city, destination: destination.city, departure: checkIn });
@@ -100,7 +133,7 @@ export function choose(trip, data, previous, change = "",stayId) {
 export function evidence(data, choice) {
   const flight = offer => offer?.segments.map(s => [s.number, s.origin, s.departure, s.destination, s.arrival]);
   return {
-    hotel: choice.hotel?.name, hotelLocation: choice.hotel?.coordinates, hotelCost: choice.hotel?.cost,
+    hotel: choice.hotel?.name, hotelLocation: choice.hotel?.coordinates, hotelCost: choice.hotel?.cost, rooms:choice.hotel?.rooms,
     selectedTransport: choice.byTrain ? "train" : "flights", railAllowance: choice.railCost,
     outbound: flight(choice.out), inbound: flight(choice.back),
     railOut: data.railOut?.[0], railBack: data.railBack?.[0], weather: data.weather,

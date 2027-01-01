@@ -29,10 +29,10 @@ try {
   await page.evaluate(session=>sessionStorage.setItem("travel.session",JSON.stringify(session)),session);
   await page.reload();
   await page.getByRole("link",{name:"Plan a Trip"}).click();
-  await page.getByLabel("Saved trips").selectOption(plan.id);
-  await page.locator(".sharing summary").click();
+  await page.getByRole("button",{name:"Chat history"}).click();
+  await page.getByRole("button",{name:/Group fixture/}).click();
   await click("Create share link");
-  const link=await page.getByLabel("Share link").inputValue();
+  const link=await page.getByRole("link",{name:"Group board"}).getAttribute("href");
   const guest=await browser.newPage({viewport:{width:390,height:850}});
   guest.setDefaultTimeout(10000);
   await guest.goto(link);
@@ -47,8 +47,9 @@ try {
   await page.getByRole("button",{name:/Undo vote.*1/}).waitFor();
   await page.getByRole("link",{name:"Plan a Trip"}).click();
   page.once("dialog",d=>d.accept());
+  await click("Manage access");
   await click("Revoke link");
-  await page.getByText("Link and group suggestions removed.").waitFor();
+  await page.getByText("Invite revoked. Group suggestions and expenses deleted.").waitFor();
   await guest.reload();
   await guest.getByText(/link is unavailable/).waitFor();
   console.log("Guest mobile itinerary, private chat exclusion, group suggestion, vote and revocation passed");

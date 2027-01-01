@@ -118,7 +118,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .sight-strip {display:flex;overflow-x:auto;gap:16px;scroll-snap-type:x proximity;padding:10px 0 18px}
 .sight-strip article {flex:0 0 min(290px,85%);background:var(--card);border:1px solid var(--rule);border-radius:16px;overflow:hidden;scroll-snap-align:start}
 .sight-strip img {height:168px;width:100%;object-fit:cover}
-.sight-strip article div {padding:16px}
+.sight-strip article {display:flex;flex-direction:column;min-width:0}
+.sight-image {display:grid;place-items:center;background:var(--soft);min-height:100px}
+.sight-copy {padding:16px;display:flex;flex-direction:column;gap:8px;flex:1;overflow-wrap:anywhere}
+.sight-strip .sight-copy p {margin:0;line-height:1.5}
+.sight-links {display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:auto;padding-top:8px}
+.sight-copy .secondary {display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;font-size:14px}
 .sight-strip p,.rail-leg {margin:8px 0;color:var(--clay);font-size:14px}
 .offer-body {display:flex;gap:18px;min-width:0}
 .hotel-photo {width:180px;height:150px;object-fit:cover;border-radius:12px;flex-shrink:0}

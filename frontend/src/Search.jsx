@@ -1,11 +1,11 @@
 import { Hero } from "./Rovia";
 import { places,useRecent,inSeason } from "./places";
 import { Save, Watch } from "./TripTools.jsx";
-import { Plane, BedDouble, TrainFront, ArrowUpRight, Search as Magnifier, LoaderCircle, UsersRound, CalendarDays, MapPin, ArrowLeftRight } from "lucide-react";
+import { Plane, BedDouble, TrainFront, ArrowUpRight, Search as Magnifier, LoaderCircle, CalendarDays, MapPin, ArrowLeftRight } from "lucide-react";
 const modes = { Flights: Plane, Hotels: BedDouble, Trains: TrainFront };
 import { useState, useRef, useEffect, useContext } from "react";
 import { Tools } from "./toolsContext";
-import { CityField } from "./Guide";
+import { CityField, TravelersField } from "./Fields";
 import { SupplierOffers } from "./SupplierOffers";
 import { indianRail } from "./rail";
 import { RailPanel, Credit } from "./RailCompare";
@@ -144,9 +144,7 @@ export default function Search({ startPlan,visit,demo, initialDestination, gatew
             if (day && day > returnDate) setReturnDate(new Date(Date.parse(day) + 3 * 86400000).toISOString().slice(0,10));
           }} required /></label>}
         {google && supplier && !hotel && !train && roundTrip && <label><CalendarDays/>Return<input type="date" name="returnDate" min={departure} required value={returnDate} onChange={e=>setReturnDate(e.target.value)} /></label>}
-        {supplier && !train && <label><UsersRound/>{hotel?"Guests · 1 room":"Travelers"}<select name="adults">
-          {Array.from({ length: google ? (hotel ? 4 : 9) : 1 }, (_,i) => <option key={i} value={i+1}>{i+1} {i ? "adults" : "adult"}</option>)}
-        </select></label>}
+        {supplier && !train && <TravelersField limit={google||supplierMode==="searchapi"?(hotel?4:9):1} childrenAllowed={google} onAdjust={()=>{serial.current++;setResult(null);setBusy(false);setError("");}}/>}
         {hotel && google && supplier && <label>Amenities<select name="amenity">
           <option value="">Any amenity</option><option value="35">Free Wi-Fi</option><option value="6">Pool</option>
           <option value="3">Parking</option><option value="7">Fitness center</option><option value="10">Spa</option><option value="19">Pet-friendly</option>
@@ -193,8 +191,8 @@ export default function Search({ startPlan,visit,demo, initialDestination, gatew
       <h2>{result.title}</h2>
       <p>{result.issue || "No live prices to display here. Check availability and complete your booking on the provider's website."}</p>
       <a className="primary" target="_blank" rel="noreferrer" href={hotel ?
-        "https://www.booking.com/searchresults.html?" + new URLSearchParams({ss:result.criteria.destination,checkin:result.criteria.checkIn,checkout:result.criteria.checkOut,group_adults:result.criteria.adults || 1,no_rooms:1}) :
-        "https://www.google.com/travel/flights?q="+encodeURIComponent(result.title+(result.criteria.returnDate?" return "+result.criteria.returnDate:"")+" for "+(result.criteria.adults||1)+" adults")}>
+        "https://www.booking.com/searchresults.html?" + new URLSearchParams({ss:result.criteria.destination,checkin:result.criteria.checkIn,checkout:result.criteria.checkOut,group_adults:result.criteria.adults || 1,no_rooms:1,group_children:result.criteria.childAges?.split(",").length||0}) :
+        "https://www.google.com/travel/flights?q="+encodeURIComponent(result.title+(result.criteria.returnDate?" return "+result.criteria.returnDate:"")+" for "+(result.criteria.adults||1)+" adults"+(result.criteria.childAges?" and "+result.criteria.childAges.split(",").length+" children":""))}>
         {hotel ? "Check Booking.com" : "Check Google Flights"} <ArrowUpRight size={17}/>
       </a>
     </section>}

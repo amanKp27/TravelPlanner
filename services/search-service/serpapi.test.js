@@ -15,6 +15,27 @@ function fixture(t, responses) {
   return queries;
 }
 
+test("review excerpts use the requested venue and exclude empty reviews and owner replies",async t=>{
+  const queries=fixture(t,[{reviews:[{user:{name:"Traveler"},rating:4,iso_date:"2030-01-02T12:00:00Z",
+    snippet:"Translation",extracted_snippet:{original:"Test review"},response:{snippet:"Owner reply"}},{rating:3}]}]);
+  const rows=await searchSerpApi({kind:"reviews",placeId:"ChIJexample123"},"fixture");
+  assert.equal(queries[0].get("place_id"),"ChIJexample123");
+  assert.deepEqual(rows,[{alias:"Traveler",rating:4,created:"2030-01-02",notes:"Test review"}]);
+});
+
+test("family queries separate adults from children and pass hotel ages",async t=>{
+  const queries=fixture(t,[{properties:[]},{best_flights:[]}]);
+  const party={adults:2,childAges:"4,10",destination:"Goa"};
+  await searchSerpApi({...party,kind:"hotel",checkIn:departure,checkOut:returnDate},"fixture");
+  await searchSerpApi({...party,kind:"flight",origin:"Mumbai",departure},"fixture");
+  for(const q of queries){
+    assert.equal(q.get("children"),"2");
+    assert.equal(q.get("adults"),"2");
+  }
+  assert.equal(queries[0].get("children_ages"),"4,10");
+  assert.equal(queries[1].has("children_ages"),false);
+});
+
 test("round trip uses the selected outbound and sends only the booking token to sellers", async t => {
   const leg = { airline: "Test", flight_number: "XX 12", departure_airport: { id: "BOM", time: departure + " 10:00" },
     arrival_airport: { id: "GOI", time: departure + " 11:00" } };

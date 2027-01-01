@@ -154,3 +154,23 @@
   .activity {grid-template-columns:54px 1fr;padding:10px 0;break-inside:avoid}
   .activity-category {font-size:9px}
 }
+
+.day-tips>label {display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;font-weight:600;margin-top:18px}
+.day-tips select {min-width:0;max-width:100%;color:var(--ink);background:var(--field);padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
+.day-tips .community {margin-bottom:0}
+.stop-quote {margin:12px 0;padding:15px 18px;background:var(--soft);border-radius:0 12px 12px 0;border-left:3px solid var(--clay)}
+.stop-quote blockquote {margin:0;color:var(--ink);line-height:1.6;font-size:15px;white-space:pre-line}
+.stop-quote figcaption {display:flex;gap:5px 12px;align-items:baseline;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--muted)}
+.stop-quote figcaption strong {color:var(--ink)}
+.stop-quote figcaption span:first-of-type:not(:last-child) {color:var(--clay);font-weight:600}
+@container (max-width:510px){.day-tips .community .brief{grid-template-columns:minmax(0,1fr)}}
+
+.review-advice {margin:14px 0;border:1px solid var(--rule);padding:16px 18px;border-radius:14px;background:var(--card)}
+.review-advice>strong {display:flex;align-items:center;gap:7px;font-size:14px;color:var(--clay)}
+.review-advice blockquote {margin-top:9px}
+.review-advice mark {background:var(--wash);color:var(--ink);font-weight:600;border-radius:4px;box-decoration-break:clone}
+
+.day-tips {scroll-margin-top:105px}
+.activity-copy .activity-tips {display:block;margin-top:6px;font-size:14px}
+.day-tips .planning-tip p {margin:6px 0 0;line-height:1.5;font-size:15px;color:var(--ink)}
+@media print {.activity-copy .activity-tips {display:none}}

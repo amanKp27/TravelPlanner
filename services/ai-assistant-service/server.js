@@ -13,6 +13,7 @@ import { latestBookingOptions, selectTrip } from "./bookingOptions.js";
 const app = express();
 monitor(app,"ai-assistant-service");
 app.get("/health", (_req, res) => res.json({ service: "ai-assistant-service", status: "ok" }));
+app.use("/assistant/tools/posts",express.json({limit:"160kb"}));
 app.use(express.json({ limit: "8kb" }));
 await registerLive(app);
 

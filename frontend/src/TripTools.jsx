@@ -61,7 +61,7 @@ export function TripTools({children,user,gatewayUrl,token,signIn,page,demo}) {
     return ()=>clearTimeout(timer);
   },[data,request,token,demo]);
   const drops=entries.filter(e=>e.kind==="watch" && e.latest<e.amount);
-  return <Tools.Provider value={{userId:user?.id,demo,entries,shares:data.shares,admin,mutate,request,error,load,token,signIn,observe}}>
+  return <Tools.Provider value={{userId:user?.id,demo,entries,boards:data.boards||[],shares:data.shares,admin,mutate,request,error,load,token,signIn,observe}}>
     {children}
     {drops.length>0 && page!=="alerts" && <a className="drop-alert" role="status" href="#alerts"><Bell size={17}/>{drops.length} lower {drops.length===1?"price":"prices"} · View alerts</a>}
   </Tools.Provider>;
@@ -88,11 +88,35 @@ export function Save({name,watch}) {
 }
 
 export function Watch({offer,criteria,sandbox=false}) {
-  const {kind,destination,origin,departure,returnDate,checkIn,checkOut,adults,amenity}=criteria;
-  const query={kind,destination,origin,departure,returnDate,checkIn,checkOut,adults,amenity};
+  const {kind,destination,origin,departure,returnDate,checkIn,checkOut,adults,childAges,amenity}=criteria;
+  const query={kind,destination,origin,departure,returnDate,checkIn,checkOut,adults,childAges,amenity};
   if(!destination || !kind || !offer.amount || (offer.currency && offer.currency!=="INR")) return null;
   return <Save watch={{kind:"watch",source:sandbox?"sandbox":"serpapi",name:offer.name,query,
     match:matchKey(offer),amount:Number(offer.amount),nightly:!!offer.nightly}}/>;
+}
+
+export function Boards(){
+  const {mutate,shares,boards}=useContext(Tools);
+  const [error,warn]=useState(""),[busy,wait]=useState(false);
+  async function act(path,method,body){
+    wait(true);
+    try{
+      const data=await mutate(path,method,body);
+      if(data.code) location.hash="group/"+data.code;
+      warn("");
+    }catch(e){warn(e.message);}finally{wait(false);}
+  }
+  return <section className="surface board-callout"><h3>Group boards & split expenses</h3>
+    <div className="trip-tools">{[...shares,...boards].map(s=><div key={s.code}>
+      <a className="secondary" href={"#group/"+s.code}>{s.title || "Open group plan"} →</a>
+      {s.standalone && <button className="back" disabled={busy} onClick={()=>confirm("Permanently delete this group and everyone’s expense records?")&&act("/shares/"+s.plan,"DELETE")}>Delete group</button>}</div>)}</div>
+    <details><summary>Create a group without an itinerary</summary>
+      <form className="trip-tools" onSubmit={e=>{e.preventDefault();act("/boards","POST",{title:e.currentTarget.elements.title.value});}}>
+        <label>Group name<input name="title" required maxLength={120} placeholder="Goa weekend"/></label>
+        <button className="primary" disabled={busy}>Create group</button>
+      </form></details>
+    {error && <p role="alert">{error}</p>}
+  </section>;
 }
 
 export function TripNav({page}) {
@@ -145,7 +169,7 @@ function WatchRow({entry}) {
 }
 
 export function Journal({page,openDestination}) {
-  const {entries,mutate,error,load,shares,demo}=useContext(Tools);
+  const {entries,mutate,error,load,demo}=useContext(Tools);
   const [trip,setTrip]=useState("");
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
@@ -172,7 +196,7 @@ export function Journal({page,openDestination}) {
     {saved && <div className="surface"><h2>Places to go</h2>
       <form className="brief" onSubmit={submit}><label>Destination<input name="name" required maxLength={120} placeholder="e.g. Udaipur"/></label>
       <button className="primary" disabled={busy}>Save destination</button></form>
-      {shares.length>0 && <><h3>Shared itineraries</h3>{shares.map(s=><a className="back block" key={s.code} href={"#group/"+s.code}>{s.title || "Open group plan"} →</a>)}</>}
+
     </div>}
     {expenses && <div className="surface">
       <div className="trip-tools"><h2>Personal expenses</h2><select aria-label="Filter trip" value={trip} onChange={e=>setTrip(e.target.value)}>

@@ -1,0 +1,41 @@
+.chat-actions,.chat-actions>button,.history-body header,.history-search,.history-date,.history-open {
+  display:flex;align-items:center;gap:8px
+}
+.chat-actions {flex-wrap:wrap}
+.chat-actions>button {border-radius:999px;padding:11px 16px;font-size:15px}
+.chat-history {
+  margin:auto;width:min(92vw,510px);max-width:none;padding:0;border:1px solid var(--rule);
+  border-radius:22px;background:var(--card);color:var(--ink);box-shadow:0 18px 60px #241c1733
+}
+.chat-history::backdrop {background:#241c177a;backdrop-filter:blur(3px)}
+.history-body {display:flex;flex-direction:column;gap:14px;max-height:80dvh;padding:clamp(16px,4vw,24px)}
+.history-body header,.history-open {justify-content:space-between}
+.history-body header h2 {font-size:28px;margin:0}
+.history-search {border:1px solid var(--rule);border-radius:12px;padding:0 12px;background:var(--field)}
+.history-search:focus-within {border-color:var(--clay)}
+.history-search input {background:transparent;color:inherit;min-width:0;width:100%;padding:11px 0;font-size:16px;border:0;outline:none}
+.history-body small {color:var(--muted);font-size:13px}
+.history-list {overflow-y:auto;overscroll-behavior:contain;display:grid;gap:8px;scrollbar-width:thin}
+.history-open {
+  text-align:left;padding:12px 14px;border:1px solid var(--rule);border-radius:14px;
+  width:100%;color:inherit;line-height:1.4;outline-offset:-3px
+}
+.history-open>span {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.history-open:hover,.history-open[aria-current] {background:var(--soft);border-color:var(--clay)}
+.history-list b {color:var(--clay);font-size:13px}
+.history-date {font-size:14px}
+@media(max-width:650px){
+  .chat-actions {width:100%}
+  .chat-actions>button {justify-content:center;flex:auto;padding:10px;font-size:14px}
+}
+
+.history-row {display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:4px;align-items:center}
+.history-remove {display:grid;place-items:center;height:42px;color:var(--muted);border-radius:10px}
+.history-remove:hover {background:var(--soft);color:var(--clay)}
+.confirm-chat p {margin:10px 0 20px;color:var(--muted)}
+.confirm-chat .chat-actions {justify-content:flex-end}
+
+.confirm-chat {overflow:auto}
+.confirm-chat small {display:block;margin-top:6px}
+.confirm-chat [role=alert],.history-notice {padding:10px 12px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:14px}
+.confirm-chat [role=alert] {border-left:3px solid var(--clay)}

@@ -65,9 +65,25 @@ async function trains(input, key) {
 }
 
 export async function searchSerpApi(input, key) {
+  if(input.kind==="reviews"){
+    const result=await search(key,{engine:"google_maps_reviews",place_id:input.placeId,sort_by:"qualityScore"});
+    return (result.reviews||[]).flatMap(review=>{
+      const text=review.extracted_snippet?.original||review.snippet;
+      if(typeof text!=="string"||!text.trim()||!review.user?.name)return [];
+      const words=text.trim().split(/\s+/);
+      return [{
+        alias:review.user.name, rating:review.rating, created:review.iso_date?.slice(0,10),
+        notes:words.slice(0,35).join(" ")+(words.length>35?"…":"")
+      }];
+    }).slice(0,3);
+  }
   if (input.kind === "places") return attractions(input, key);
   if (input.kind === "train") return trains(input, key);
   const travelers = { currency: "INR", adults: String(input.adults ?? 1) };
+  if(input.childAges){
+    travelers.children=String(input.childAges.split(",").length);
+    if(input.kind==="hotel") travelers.children_ages=input.childAges;
+  }
   if (input.kind === "hotel") {
     if (input.checkIn < todayInIndia() || input.checkOut <= input.checkIn) throw new SearchError("Choose valid stay dates.");
     const place = await resolvePlace(input.destination);
@@ -119,7 +135,7 @@ export async function searchSerpApi(input, key) {
     });
   }
   const link = externalLink(result.search_metadata?.google_flights_url) ??
-    "https://www.google.com/travel/flights?q=" + encodeURIComponent(from.code + " to " + to.code + " " + input.departure + (input.returnDate ? " return " + input.returnDate : "") + " for " + travelers.adults + " adults");
+    "https://www.google.com/travel/flights?q=" + encodeURIComponent(from.code + " to " + to.code + " " + input.departure + (input.returnDate ? " return " + input.returnDate : "") + " for " + travelers.adults + " adults" + (travelers.children?" and "+travelers.children+" children":""));
   return [...(result.best_flights ?? []), ...(result.other_flights ?? [])].map((option, i) => ({
     id: String(i), logo:externalLink(option.airline_logo ?? option.flights[0].airline_logo), name: option.flights[0].airline, amount: option.price, currency: "INR", link,
     duration: option.total_duration,

@@ -22,3 +22,20 @@ test("flight stops keep their own airport and use different activity images",()=
   for(const s of [...stops,describe("Unknown venue","Visit")])
     assert.ok(existsSync(new URL("../frontend/public/stops/"+s.asset+".jpg",import.meta.url)));
 });
+import {planningTip,reviewPlaceId,reviewTip} from "../frontend/src/reviewTips.js";
+
+test("stop tips match decorated names but reject ambiguous venues",()=>{
+  const venues=[{name:"Café Lumière",id:"ChIJexample123"}];
+  assert.equal(reviewPlaceId("Visit Cafe Lumiere, Paris","Paris, FR",venues),venues[0].id);
+  assert.equal(reviewPlaceId("Cafe Lumiere Annex","Paris",venues),null);
+  assert.equal(reviewPlaceId("Cafe Lumiere","Paris",[...venues,...venues]),null);
+  assert.equal(reviewPlaceId("Cafe Lumiere","Paris"),null);
+});
+test("tips distinguish practical quotes from general praise and planning prompts",()=>{
+  const alias="Guest", notes="Best visited before noon.";
+  assert.deepEqual(reviewTip([{alias,notes}]),{advice:notes,author:alias});
+  assert.equal(reviewTip([{alias,notes:"Beautiful! I would not recommend visiting at sunset."}]),null);
+  assert.match(planningTip(describe("Bay Beach","Explore")),/tide/);
+  assert.match(planningTip(describe("Town Museum","Explore")),/collection/);
+  assert.match(planningTip(describe("Old Square","Visit"),{place:"Fort",time:"17:00"}),/Fort.*17:00/);
+});

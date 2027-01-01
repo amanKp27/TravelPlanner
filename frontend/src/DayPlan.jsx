@@ -1,3 +1,4 @@
+import {DayTips} from "./Community";
 import {useRef,useState} from "react";
 import {
   ArrowUpRight, BedDouble, Camera, CarFront, ChevronDown, Clock3, CloudRain,
@@ -36,7 +37,7 @@ function Thumbnail({stop}) {
   </div>;
 }
 
-function Activity({stop}) {
+function Activity({stop,onTips}) {
   const Icon=icons[stop.category] ?? Camera;
   return <li className="activity">
     <time dateTime={stop.time}>{stop.time}</time>
@@ -46,6 +47,7 @@ function Activity({stop}) {
       <span className="activity-category">{stop.category}</span>
       <h4><a href={stop.mapUrl} target="_blank" rel="noreferrer">{stop.place} <ArrowUpRight size={16}/></a></h4>
       <p>{stop.notes}</p>
+      {onTips && <button className="back activity-tips" onClick={()=>onTips(stop.place)} aria-label={"Tips and reviews for "+stop.place}>Tips & reviews</button>}
       {stop.hours && <span className="listed-hours"><Clock3 size={14}/>Listed hours · {stop.hours}</span>}
     </div>
     <a className="activity-info" href={stop.infoUrl} target="_blank" rel="noreferrer"
@@ -55,6 +57,15 @@ function Activity({stop}) {
 
 export default function DayPlan({day,index,destination,research,hotel,revise,busy}) {
   const {date,stops}=day;
+  const panel=useRef(null);
+  const [chosen,choose]=useState("");
+  function openTips(place){
+    choose(place);
+    if(!panel.current)return;
+    panel.current.open=true;
+    panel.current.querySelector("summary").focus({preventScroll:true});
+    panel.current.scrollIntoView({block:"start"});
+  }
   const forecast=research?.weather?.find(w=>w.date===date);
   const activities=stops.map(stop=>stopDetails(stop,destination,date,research,hotel));
   const mapped=activities.filter(s=>s.coordinates);
@@ -84,7 +95,8 @@ export default function DayPlan({day,index,destination,research,hotel,revise,bus
       <RoutePreview points={mapped}/>
     </details>}
     <ol className="activity-list">{activities.map((stop,i)=>
-      <Activity key={stop.time+stop.place+i} stop={stop}/>)}</ol>
+      <Activity key={stop.time+stop.place+i} stop={stop} onTips={destination?openTips:null}/>)}</ol>
+    {destination && <DayTips city={destination} panel={panel} chosen={chosen} choose={choose} stops={activities} places={research?.places} key={date+destination}/>}
     {revise && <details className="edit-day">
       <summary>Change day {number}<ChevronDown size={16}/></summary>
       <form className="day-change" onSubmit={event=>{

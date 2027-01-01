@@ -1,6 +1,6 @@
 import {places,inSeason} from "./places";
 import {useContext,useEffect,useRef,useState} from "react";
-import {ArrowRight,ArrowUpRight,Bell,ChevronLeft,ChevronRight,MessageCircle,Moon,Pause,Play,Sun,UserRound,X} from "lucide-react";
+import {MapPlus,Search,ArrowRight,ArrowUpRight,Bell,ChevronLeft,ChevronRight,MessageCircle,Moon,Pause,Play,Sun,UserRound,X} from "lucide-react";
 import {Tools} from "./toolsContext";
 import {Save} from "./TripTools";
 import {MusicButton,DestinationMusic} from "./Soundtrack";
@@ -122,37 +122,84 @@ export function ComparePlaces({selected,remove}){
     {selected.length===1 && <p>Pick a second destination below.</p>}</section>;
 }
 
+import {CityField} from "./Fields";
+import {Builder} from "./Builder";
+import {Community} from "./Community";
+
+const pilgrimages=["Varanasi","Amritsar","Rishikesh","Haridwar","Tirupati","Bodh Gaya","Shirdi","Ayodhya","Puri","Madurai","Ujjain","Dwarka","Kyoto","Rome","Lourdes","Jerusalem"];
 export function Explore({visit,startPlan,gatewayUrl}){
   const [query,search]=useState("");
   const [count,setCount]=useState(12);
   const [filter,set]=useState("All"),[budget,limit]=useState(""),[selected,select]=useState([]),[city,show]=useState("");
-  const {entries}=useContext(Tools);
+  const {entries,userId}=useContext(Tools);
+  const [building,build]=useState(false),[incoming,fill]=useState(null),[seed,share]=useState(null);
+  const [reset,clear]=useState(0);
+  function scroll(id){requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:"start"}));}
+  function openCity(name,post=null){show(name.trim());share(post);scroll("sights");}
+  const dirty=useRef(false);
+  function canReplace(){
+    if(dirty.current && !confirm("Discard your unsaved stop changes?"))return false;
+    dirty.current=false;
+    return true;
+  }
+  function add(place){
+    if(!canReplace())return;
+    fill({...place,id:crypto.randomUUID()});build(true);scroll("stop-editor");
+  }
+  const storage="rovia.builder."+(userId||"guest");
+  const senior=filter==="Spiritual & senior";
   const saved=p=>entries.some(e=>e.kind==="destination" && e.name===p[0]);
-  const rows=places.filter(p=>(p[0]+" "+p[1]).toLowerCase().includes(query.toLowerCase().trim()) && (!budget || p[4]<=Number(budget)) && (filter==="All" || (filter==="Weekend" && p[1]==="India") || (filter==="In season" && inSeason(p)) || p[2]===filter))
+  const rows=places.filter(p=>(p[0]+" "+p[1]).toLowerCase().includes(query.toLowerCase().trim()) && (!budget || p[4]<=Number(budget)) && (filter==="All" || (filter==="Weekend" && p[1]==="India") || (filter==="In season" && inSeason(p)) || (senior && pilgrimages.includes(p[0])) || p[2]===filter))
     .sort((a,b)=>Number(saved(b))-Number(saved(a)));
   return <section className="page explore-page">
-    <small className="kicker">The Rovia edit</small><h1>Find your kind of getaway</h1>
-    <p>Browse {places.length} destinations. Estimates cover two nights for one, excluding travel to the destination.</p>
-    <div className="city-toolbar">
-      <input type="search" aria-label="Search cities and countries" placeholder="Search a city or country" value={query} onChange={e=>{search(e.target.value);setCount(12);}}/>
-      <label>Two-night budget <input aria-label="Maximum getaway budget" type="number" placeholder="Any amount (₹)" min="1" value={budget} onChange={e=>{limit(e.target.value);setCount(12);}}/></label>
+    <div className="explore-intro">
+      <div>
+        <small className="kicker">The Rovia edit</small>
+        <h1>Find your kind of getaway</h1>
+        <p>Search worldwide. Estimates cover two nights for one person, excluding travel.</p>
+      </div>
+      <button className="secondary" aria-expanded={building} onClick={()=>{if(building&&!canReplace())return;fill(null);build(!building);if(!building)scroll("builder");}}>
+        {building?<X size={18}/>:<MapPlus size={18}/>}{building?"Close builder":"Build my own itinerary"}
+      </button>
     </div>
-    <div className="trip-tools picks">{["All","Weekend","In season","Beaches","Heritage","Culture","City","Mountains"].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>{set(f);setCount(12);}}>{f}</button>)}
-      <span role="status">{rows.length} {rows.length===1?"destination":"destinations"}</span>
+    {building && <Builder key={storage} storage={storage} dirty={dirty} consume={()=>fill(null)} browse={()=>scroll("explore-search")} gatewayUrl={gatewayUrl} city={city} incoming={incoming} publish={s=>openCity(s.city,s)}/>}
+    <form className="city-toolbar" id="explore-search" onSubmit={e=>{e.preventDefault();if(query.trim())openCity(query);}}>
+        <CityField key={reset} gatewayUrl={gatewayUrl} name="world" label="Search cities and countries" placeholder="Type a city or country" required={false} onPick={openCity} onText={q=>{search(q);setCount(12);}}/>
+        <label>Two-night budget <input aria-label="Maximum getaway budget" type="number" placeholder="Any amount (₹)" min="1" value={budget} onChange={e=>{limit(e.target.value);setCount(12);}}/></label>
+        <button className="primary" disabled={!query.trim()}><Search size={18}/>Explore city</button>
+    </form>
+    {city && <section id="sights" className="surface city-panel">
+      <div className="city-heading"><h2>{city}</h2><Save name={city}/><button className="back" onClick={()=>{show("");if(query.trim()===city){search("");clear(reset+1);}}}><X size={16}/>Close city</button></div>
+      <div className="city-options"><button className="primary" onClick={()=>visit(city)}><Search size={16}/>Search travel</button>
+        <button className="secondary" onClick={()=>startPlan("Plan a trip to "+city+(senior?" for seniors, with spiritual sites, short walks and rest breaks. Check step-free access.":"."))}><MessageCircle size={16}/>Ask Mira</button>
+        <button className="secondary" onClick={()=>add({city,place:city})}><MapPlus size={16}/>Add to itinerary</button></div>
+      <Community key={city+(seed?.id||"")} city={city} add={add} seed={seed}/>
+      <Discovery key={city} gatewayUrl={gatewayUrl} destination={city} auto add={add}/>
+    </section>}
+    <div className="trip-tools picks"><div className="city-filters" role="group" aria-label="Destination filters">{["All","Spiritual & senior","Weekend","In season","Beaches","Heritage","Culture","City","Mountains"].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>{set(f);setCount(12);}}>{f}</button>)}</div>
+      <span role="status">{rows.length} {senior?"featured ":""}{rows.length===1?"destination":"destinations"}</span>
     </div>
+    {senior && <section className="surface pilgrimages">
+      <h2>Spiritual journeys at a gentler pace</h2>
+      <p>Choose one of {pilgrimages.length} pilgrimage cities to plan a slower trip with shorter walks and rest stops.</p>
+      <div className="pilgrimage-grid">{pilgrimages.map(name=>
+        <button className="secondary" key={name} aria-pressed={city===name} onClick={()=>openCity(name)}>{name}</button>)}</div>
+      <small>Check step-free access and seating with each venue. The budget filter applies to the featured cards below.</small>
+    </section>}
     {selected.length>0 && <ComparePlaces selected={selected} remove={p=>select(selected.filter(q=>q!==p))}/>}
-    {!rows.length && <p>Nothing matches this combination. <button className="back" onClick={()=>{set("All");limit("");search("");}}>Clear filters</button></p>}
+    {!rows.length && !city && !senior && <p>No featured cards match. Enter a city above to explore it directly. <button className="back" onClick={()=>{set("All");limit("");search("");clear(reset+1);}}>Clear filters</button></p>}
     <div className="explore-grid">{rows.slice(0,count).map(p=><article className="surface" key={p[0]}>
       <div className="city-photo"><div className="city-frame"><img src={p[5]} alt="" loading="lazy"/></div><Save name={p[0]}/></div>
       <div className="city-title"><h2>{p[0]}</h2><span>{p[1]}</span></div>
       <small>{p[3]} · {money(p[4])} estimate</small><p>{p[6]}</p>
-      <div className="trip-tools"><button className="primary" onClick={()=>visit(p[0])}>Search <ArrowUpRight size={16}/></button>
+      <div className="city-actions"><button className="primary" onClick={()=>visit(p[0])}>Search <ArrowUpRight size={16}/></button>
         <button className="back" onClick={()=>startPlan("Plan two nights in "+p[0]+" for "+p[2].toLowerCase()+". I’m leaving from … on … and returning on …")}>Ask Mira</button>
-        <button className="back" onClick={()=>{show(p[0]);setTimeout(()=>document.getElementById("sights")?.scrollIntoView(),50);}}>Sights</button>
+        <button className="back" onClick={()=>openCity(p[0])}>Sights & tips</button>
+      </div>
+      <div className="city-actions city-save"><button className="back" onClick={()=>add({city:p[0],place:p[0]})}>Add to itinerary</button>
         <label><input type="checkbox" checked={selected.includes(p)} disabled={selected.length===2&&!selected.includes(p)} onChange={()=>select(selected.includes(p)?selected.filter(q=>q!==p):[...selected,p])}/> Compare</label>
       </div></article>)}</div>
     <div className="city-more">{count<rows.length && <button className="secondary" onClick={()=>setCount(count+12)}>Show {Math.min(12,rows.length-count)} more destinations</button>}
       <a className="back" href="/destinations/credits.txt" target="_blank" rel="noreferrer">Photography credits ↗</a></div>
-    {city && <div id="sights"><Discovery key={city} gatewayUrl={gatewayUrl} destination={city} auto/></div>}
   </section>;
 }

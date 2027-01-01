@@ -13,6 +13,7 @@ function group(booking) {
 
 const paymentLabels = { SUCCEEDED: "Paid", PENDING: "Payment pending", FAILED: "Payment failed", UNPAID: "Unpaid", UNKNOWN: "Payment status unavailable" };
 
+import {confirmation} from "./pdf";
 function download(b) {
   const lines = [
     "Rovia | Sandbox confirmation - not valid for travel",
@@ -22,11 +23,7 @@ function download(b) {
     b.travelerName && "Traveler: "+b.travelerName, b.tripId && "Trip ID: "+b.tripId,
     "Quantity: " + b.quantity, "Total: " + money(b.totalPriceInr), paymentLabels[b.paymentStatus],
   ];
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([lines.filter(Boolean).join("\n")], {type:"text/plain;charset=utf-8"}));
-  link.download = "Rovia-" + b.id + ".txt";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+  return confirmation(b.id,lines);
 }
 
 export default function MyBookings({ gatewayUrl, token, bookingId, batchId }) {

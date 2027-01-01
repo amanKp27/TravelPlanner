@@ -1,40 +1,21 @@
 import {TrainFront,Plane,BedDouble,ArrowUpRight} from "lucide-react";
+import {guidePdf} from "./pdf";
 import DayPlan from "./DayPlan";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { dateAfter } from "./travel";
 
 const cityNames = { BOM: "Mumbai", DEL: "Delhi", KUU: "Manali", GOI: "Goa" };
 const city = value => Object.hasOwn(cityNames, value) ? cityNames[value] : value;
 
-export function CityField({ gatewayUrl, name, label, initial = "" }) {
-  const [query, setQuery] = useState("");
-  const [options, setOptions] = useState([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      if (query.trim().length < 2) return setOptions([]);
-      try {
-        const url = new URL("/search/destinations", gatewayUrl);
-        url.searchParams.set("q", query);
-        const response = await fetch(url, { signal: controller.signal });
-        if (response.ok) setOptions((await response.json()).destinations);
-      } catch { /* Free text works without suggestions. */ }
-    }, 300);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [query, gatewayUrl]);
-  return <label>{label}
-    <input name={name} list={"cities-" + name} defaultValue={initial} required maxLength={100}
-      onChange={event => setQuery(event.target.value)} autoComplete="off" />
-    <datalist id={"cities-" + name}>{options.map(value => <option key={value} value={value} />)}</datalist>
-  </label>;
-}
+import {CityField,TravelersField,Budget,InterestsField} from "./Fields";
+export {CityField};
 
 export function TripBrief({ gatewayUrl, submit, busy, live = false, options }) {
-  return <form className="brief" onSubmit={event => {
+  return <form className={live?"brief trip-brief":"brief trip-brief demo-brief"} onSubmit={event => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
     const message = "Plan a trip from " + data.origin + " to " + data.place + " from " + data.start + " to " + data.end +
-      ". Travel preference: " + data.mode + ". " + data.preferences;
+      (data.budget?" under INR "+data.budget:"")+". Travel preference: " + data.mode + ". " + data.preferences;
     if (options && event.nativeEvent.submitter?.value==="options") {
       return options({from:data.origin,to:data.place,checkIn:data.start,checkOut:data.end,railOnly:data.mode==="Train only"});
     }
@@ -43,25 +24,25 @@ export function TripBrief({ gatewayUrl, submit, busy, live = false, options }) {
       from: data.origin, to: data.place, checkIn: data.start, checkOut: data.end,
       mode: data.mode === "Fly" ? "fly" : data.mode === "Train only" ? "train" : "compare",
       budget: Number(data.budget), daily: Number(data.daily), adults: Number(data.adults), interests: data.preferences,
-      railBudget: Number(data.railBudget),
+      party:JSON.parse(data.party), childAges:data.childAges?.split(',').map(Number) ?? [],
     } });
   }}>
     <CityField gatewayUrl={gatewayUrl} name="origin" label="Leaving from" initial="Mumbai" />
     <CityField gatewayUrl={gatewayUrl} name="place" label="Going to" initial="Goa" />
     <label>Arrival<input type="date" name="start" min={dateAfter(0)} defaultValue={dateAfter(7)} required /></label>
     <label>Return<input type="date" name="end" min={dateAfter(1)} defaultValue={dateAfter(10)} required /></label>
-    <label>Travel by<select name="mode"><option>Compare flights and trains</option><option>Train only</option><option>Fly</option></select></label>
-    {live && <>
-      <label>Adults · one room<input name="adults" type="number" min="1" max="4" defaultValue="1" required /></label>
-      <label>Trip budget (₹)<input name="budget" type="number" min="0" placeholder="Optional" /></label>
+    <label className="travel-by">Travel by<select name="mode"><option>Compare flights and trains</option><option>Train only</option><option>Fly</option></select></label>
+    {live && <TravelersField planning limit={9}/>}
+    <Budget/>
+    {live && <div className="daily-budget">
       <label>Daily group expenses (₹)<input name="daily" type="number" min="0" placeholder="Meals, activities, taxis" /></label>
-      <label>Return rail cost for group (₹)<input name="railBudget" type="number" min="0" placeholder="Optional estimate" /></label>
-    </>}
-    <label>{live ? "Interests" : "Budget and interests"}<input name="preferences" maxLength={500} placeholder="Food, beaches, museums" /></label>
+      <small>Set aside this amount per day for the whole group.</small>
+    </div>}
+    <InterestsField live={live}/>
     <button className="primary" disabled={busy}>Build my itinerary</button>
     {options && <button className="secondary" disabled={busy} value="options">Find demo reservations</button>}
     {options && <small className="span-all">For a quick quote, find the lowest available demo fares and stay using just the route, dates and travel mode.</small>}
-    <small>City suggestions from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> · You can also type a region or landmark.</small>
+    <small className="city-credit">City suggestions from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> · You can also type a region or landmark.</small>
   </form>;
 }
 
@@ -91,6 +72,7 @@ export function Guide({ plan, gatewayUrl, token, revise, busy }) {
   const expected = (Date.parse(inventory.checkOut) - Date.parse(inventory.checkIn)) / 86400000 + 1;
   return <section className="guide">
     <h2>{to} day by day</h2>
+    {!plan.research && <button className="secondary" onClick={()=>guidePdf({...plan,demo:true,inventory:{...inventory,from,to}})}>Download guide PDF</button>}
     <button className="secondary print-plan" onClick={() => window.print()}>Print or save as PDF</button>
     <p>Suggested local times. Check opening hours, tickets and travel times before departure.</p>
     {!plan.research && <button className="example" disabled={checking} onClick={verify}>{checking ? "Checking sources…" : "Check venues and rail with Google Search"}</button>}

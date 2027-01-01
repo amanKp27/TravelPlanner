@@ -51,7 +51,7 @@ app.use(["/signup","/login"],rateLimit({windowMs:60000,limit:15,standardHeaders:
   message:{error:"Too many authentication attempts. Try again shortly."}}));
 app.use((req,res,next)=>{
   const path=req.path;
-  if(req.method==="OPTIONS" || (req.method==="POST" && path==="/bookings/quote") ||
+  if(req.method==="OPTIONS" || (req.method==="GET" && path==="/assistant/tools/posts") || (req.method==="POST" && path==="/bookings/quote") ||
     (req.method==="GET" && /^\/assistant\/tools\/group\/[a-f0-9-]{36}$/i.test(path))) return next();
   if(!/^\/(me|assistant|bookings|payments)(?:\/|$)/.test(path)) return next();
   try {
